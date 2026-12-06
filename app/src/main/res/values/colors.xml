@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="primary_blue">#FF2563EB</color>
+    <color name="secondary_blue">#FF3B82F6</color>
+    <color name="dark_navy">#FF0F172A</color>
+    <color name="light_background">#FFF8FAFC</color>
+    <color name="ic_launcher_background">#FF2563EB</color>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+</resources>
