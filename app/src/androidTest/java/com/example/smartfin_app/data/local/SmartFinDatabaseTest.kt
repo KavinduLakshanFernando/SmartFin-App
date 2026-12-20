@@ -9,6 +9,7 @@ import com.example.smartfin_app.data.local.dao.OutboxDao
 import com.example.smartfin_app.data.local.dao.TransactionDao
 import com.example.smartfin_app.data.local.database.SmartFinDatabase
 import com.example.smartfin_app.data.local.entity.TransactionEntity
+import com.example.smartfin_app.data.local.receipt.ReceiptFileDataSource
 import com.example.smartfin_app.data.mapper.CategoryMapper
 import com.example.smartfin_app.data.repository.CategoryRepositoryImpl
 import com.example.smartfin_app.data.repository.TransactionRepositoryImpl
@@ -57,6 +58,8 @@ class SmartFinDatabaseTest {
             transactionDao = transactionDao,
             categoryDao = categoryDao,
             outboxDao = outboxDao,
+            receiptAttachmentDao = database.receiptAttachmentDao(),
+            receiptFileDataSource = ReceiptFileDataSource(context),
             syncScheduler = object : SyncScheduler {
                 override fun scheduleUserSync(userId: String) {
                     scheduledUsers += userId

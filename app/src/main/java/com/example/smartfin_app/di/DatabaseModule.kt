@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import com.example.smartfin_app.data.local.dao.CategoryDao
 import com.example.smartfin_app.data.local.dao.OutboxDao
+import com.example.smartfin_app.data.local.dao.ReceiptAttachmentDao
 import com.example.smartfin_app.data.local.dao.TransactionConflictDao
 import com.example.smartfin_app.data.local.dao.TransactionDao
 import com.example.smartfin_app.data.local.database.SmartFinDatabase
@@ -29,7 +30,10 @@ object DatabaseModule {
             SmartFinDatabase::class.java,
             SmartFinDatabase.DATABASE_NAME
         )
-            .addMigrations(SmartFinMigrations.MIGRATION_1_2)
+            .addMigrations(
+                SmartFinMigrations.MIGRATION_1_2,
+                SmartFinMigrations.MIGRATION_2_3
+            )
             .build()
     }
 
@@ -51,5 +55,10 @@ object DatabaseModule {
     @Provides
     fun provideTransactionConflictDao(database: SmartFinDatabase): TransactionConflictDao {
         return database.transactionConflictDao()
+    }
+
+    @Provides
+    fun provideReceiptAttachmentDao(database: SmartFinDatabase): ReceiptAttachmentDao {
+        return database.receiptAttachmentDao()
     }
 }

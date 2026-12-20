@@ -12,6 +12,7 @@ import androidx.work.workDataOf
 import com.example.smartfin_app.data.local.SyncMetadataStore
 import com.example.smartfin_app.data.local.UserSyncMetadata
 import com.example.smartfin_app.data.local.database.SmartFinDatabase
+import com.example.smartfin_app.data.local.receipt.ReceiptFileDataSource
 import com.example.smartfin_app.data.mapper.TransactionMapper
 import com.example.smartfin_app.data.remote.RemoteMutationOutcome
 import com.example.smartfin_app.data.remote.RemoteTransactionDataSource
@@ -73,11 +74,14 @@ class OfflineSyncEngineAndWorkerTest {
         fakeMetadata = InMemorySyncMetadataStore()
         syncScheduler = RecordingScheduler()
 
+        val fileDataSource = ReceiptFileDataSource(context)
         transactionRepository = TransactionRepositoryImpl(
             database = database,
             transactionDao = database.transactionDao(),
             categoryDao = database.categoryDao(),
             outboxDao = database.outboxDao(),
+            receiptAttachmentDao = database.receiptAttachmentDao(),
+            receiptFileDataSource = fileDataSource,
             syncScheduler = syncScheduler
         )
         syncRepository = SyncRepositoryImpl(
@@ -86,6 +90,8 @@ class OfflineSyncEngineAndWorkerTest {
             categoryDao = database.categoryDao(),
             outboxDao = database.outboxDao(),
             conflictDao = database.transactionConflictDao(),
+            receiptAttachmentDao = database.receiptAttachmentDao(),
+            receiptFileDataSource = fileDataSource,
             remoteDataSource = fakeRemote,
             networkMonitor = fakeNetwork,
             syncMetadataStore = fakeMetadata,

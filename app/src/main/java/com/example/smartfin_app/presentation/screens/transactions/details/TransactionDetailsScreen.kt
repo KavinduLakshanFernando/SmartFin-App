@@ -1,7 +1,10 @@
 package com.example.smartfin_app.presentation.screens.transactions.details
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,6 +23,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
+import androidx.compose.material.icons.outlined.BrokenImage
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.ErrorOutline
@@ -34,9 +39,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -74,6 +84,7 @@ fun TransactionDetailsScreen(
     transactionId: String,
     onBack: () -> Unit,
     onEditTransaction: (String) -> Unit,
+    onViewReceipt: (relativeFilePath: String) -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: TransactionDetailsViewModel = hiltViewModel()
 ) {
@@ -90,14 +101,31 @@ fun TransactionDetailsScreen(
     }
 
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    var receiptThumbnail by remember(uiState.receiptAttachment?.relativeFilePath) {
+        mutableStateOf<Bitmap?>(null)
+    }
+
+    LaunchedEffect(uiState.receiptAttachment?.relativeFilePath, uiState.isReceiptImageMissing) {
+        val relPath = uiState.receiptAttachment?.relativeFilePath
+        receiptThumbnail = if (relPath != null && !uiState.isReceiptImageMissing) {
+            viewModel.loadReceiptThumbnail(relPath)
+        } else {
+            null
+        }
+    }
+
     TransactionDetailsContent(
         uiState = uiState,
+        receiptThumbnail = receiptThumbnail,
         onBack = onBack,
         onEditClick = { onEditTransaction(transactionId) },
         onDeleteClick = viewModel::requestDelete,
         onDismissDeleteDialog = viewModel::dismissDeleteDialog,
         onConfirmDelete = viewModel::confirmDelete,
         onResolveConflict = viewModel::resolveConflict,
+        onViewReceipt = {
+            uiState.receiptAttachment?.relativeFilePath?.let(onViewReceipt)
+        },
         modifier = modifier
     )
 }
@@ -105,12 +133,14 @@ fun TransactionDetailsScreen(
 @Composable
 fun TransactionDetailsContent(
     uiState: TransactionDetailsUiState,
+    receiptThumbnail: Bitmap? = null,
     onBack: () -> Unit,
     onEditClick: () -> Unit,
     onDeleteClick: () -> Unit,
     onDismissDeleteDialog: () -> Unit,
     onConfirmDelete: () -> Unit,
     onResolveConflict: (ConflictResolution) -> Unit = {},
+    onViewReceipt: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val extendedColors = SmartFinTheme.extendedColors
@@ -379,6 +409,87 @@ fun TransactionDetailsContent(
                             label = "Description",
                             value = tx.description?.takeIf { it.isNotBlank() } ?: "No description added"
                         )
+                    }
+
+                    uiState.receiptAttachment?.let { attachment ->
+                        SmartFinCard(contentPadding = SmartFinDimens.spacingMd) {
+                            Text(
+                                text = "Receipt attachment",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(modifier = Modifier.height(SmartFinDimens.spacingXs))
+
+                            if (uiState.isReceiptImageMissing || receiptThumbnail == null) {
+                                Surface(
+                                    shape = SmartFinShapeTokens.Input,
+                                    color = extendedColors.warningContainer,
+                                    border = BorderStroke(1.dp, extendedColors.warning.copy(alpha = 0.25f)),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(SmartFinDimens.spacingSm),
+                                        horizontalArrangement = Arrangement.spacedBy(SmartFinDimens.spacingXs),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.BrokenImage,
+                                            contentDescription = null,
+                                            tint = extendedColors.warningText,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Text(
+                                            text = "Receipt image is unavailable on this device. Receipt attachments remain local in this phase.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = extendedColors.warningText
+                                        )
+                                    }
+                                }
+                            } else {
+                                val kb = (attachment.fileSize / 1024L).coerceAtLeast(1L)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(SmartFinShapeTokens.Input)
+                                        .clickable(onClick = onViewReceipt)
+                                        .padding(vertical = 4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(SmartFinDimens.spacingSm),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(56.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(extendedColors.surfaceAlt),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Image(
+                                            bitmap = receiptThumbnail.asImageBitmap(),
+                                            contentDescription = "Saved receipt thumbnail",
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "Stored locally on device",
+                                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                                            color = MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            text = "$kb KB · Tap to zoom and inspect",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = extendedColors.secondaryText
+                                        )
+                                    }
+                                    Text(
+                                        text = "View",
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = extendedColors.accent
+                                    )
+                                }
+                            }
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(SmartFinDimens.spacingXs))

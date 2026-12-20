@@ -54,6 +54,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.smartfin_app.domain.model.Category
 import com.example.smartfin_app.domain.model.DefaultCategories
 import com.example.smartfin_app.domain.model.TransactionType
+import com.example.smartfin_app.domain.model.receipt.ReceiptFormDraft
 import com.example.smartfin_app.presentation.components.CategoryPicker
 import com.example.smartfin_app.presentation.components.PaymentMethodPicker
 import com.example.smartfin_app.presentation.components.SmartFinButton
@@ -75,11 +76,20 @@ fun AddTransactionScreen(
     onBack: () -> Unit,
     onSaved: () -> Unit,
     onOpenScanReceipt: () -> Unit,
+    pendingReceiptDraft: ReceiptFormDraft? = null,
+    onConsumeReceiptDraft: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: TransactionFormViewModel = hiltViewModel()
 ) {
     LaunchedEffect(type) {
         viewModel.initializeForAdd(type)
+    }
+
+    LaunchedEffect(pendingReceiptDraft) {
+        if (pendingReceiptDraft != null && type == TransactionType.EXPENSE) {
+            viewModel.applyReceiptDraft(pendingReceiptDraft)
+            onConsumeReceiptDraft()
+        }
     }
 
     LaunchedEffect(viewModel) {
@@ -433,6 +443,7 @@ fun TransactionFormContent(
 
                     if (!uiState.isEditMode && uiState.type == TransactionType.EXPENSE) {
                         AttachReceiptCard(
+                            hasAttachment = uiState.attachedStagedReceipt != null,
                             enabled = !uiState.isSubmitting,
                             onClick = onOpenScanReceipt
                         )
@@ -474,6 +485,7 @@ fun TransactionFormContent(
 
 @Composable
 private fun AttachReceiptCard(
+    hasAttachment: Boolean,
     enabled: Boolean,
     onClick: () -> Unit
 ) {
@@ -510,12 +522,16 @@ private fun AttachReceiptCard(
             }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Attach receipt",
+                    text = if (hasAttachment) "Receipt photo attached" else "Attach receipt",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = "Photo or PDF · OCR will read it for you",
+                    text = if (hasAttachment) {
+                        "Local image staged · Tap to rescan or replace"
+                    } else {
+                        "Scan receipt with ML Kit or import from gallery"
+                    },
                     style = MaterialTheme.typography.bodySmall,
                     color = extendedColors.secondaryText
                 )

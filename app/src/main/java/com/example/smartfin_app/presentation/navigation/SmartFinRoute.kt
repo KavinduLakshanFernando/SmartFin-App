@@ -50,7 +50,19 @@ sealed interface SmartFinRoute : NavKey {
     data object ReceiptScanner : SmartFinRoute
 
     @Serializable
+    data object ReceiptPreview : SmartFinRoute
+
+    @Serializable
+    data object ReceiptProcessing : SmartFinRoute
+
+    @Serializable
     data object ReceiptConfirmation : SmartFinRoute
+
+    @Serializable
+    data class ReceiptViewer(
+        val relativePath: String,
+        val isStaged: Boolean = false
+    ) : SmartFinRoute
 
     @Serializable
     data object Budgets : SmartFinRoute
@@ -91,7 +103,10 @@ fun SmartFinRoute.title(): String = when (this) {
     SmartFinRoute.AddIncome -> "Add Income"
     SmartFinRoute.AddExpense -> "Add Expense"
     SmartFinRoute.ReceiptScanner -> "Receipt Scanner"
+    SmartFinRoute.ReceiptPreview -> "Receipt Preview"
+    SmartFinRoute.ReceiptProcessing -> "Scanning Receipt"
     SmartFinRoute.ReceiptConfirmation -> "Receipt Confirmation"
+    is SmartFinRoute.ReceiptViewer -> "Receipt Image"
     SmartFinRoute.Budgets -> "Budgets"
     SmartFinRoute.SavingsGoals -> "Savings Goals"
     SmartFinRoute.Analytics -> "Analytics"

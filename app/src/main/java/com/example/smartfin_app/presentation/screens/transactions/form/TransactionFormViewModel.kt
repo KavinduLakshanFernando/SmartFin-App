@@ -7,6 +7,10 @@ import com.example.smartfin_app.core.utils.TransactionValidator
 import com.example.smartfin_app.domain.model.Category
 import com.example.smartfin_app.domain.model.PaymentMethods
 import com.example.smartfin_app.domain.model.TransactionType
+import com.example.smartfin_app.domain.model.receipt.ReceiptFormDraft
+import com.example.smartfin_app.domain.model.receipt.StagedReceiptImage
+import com.example.smartfin_app.domain.usecase.receipt.AttachReceiptToExistingTransactionUseCase
+import com.example.smartfin_app.domain.usecase.receipt.SaveConfirmedReceiptExpenseUseCase
 import com.example.smartfin_app.domain.usecase.transaction.AddTransactionUseCase
 import com.example.smartfin_app.domain.usecase.transaction.GetCategoriesUseCase
 import com.example.smartfin_app.domain.usecase.transaction.GetTransactionByIdUseCase
@@ -38,6 +42,7 @@ data class TransactionFormUiState(
     val transactionDate: LocalDate = LocalDate.now(),
     val paymentMethod: String = PaymentMethods.defaults.first(),
     val description: String = "",
+    val attachedStagedReceipt: StagedReceiptImage? = null,
     val categories: List<Category> = emptyList(),
     val isLoadingInitial: Boolean = false,
     val notFoundError: String? = null,
@@ -65,7 +70,9 @@ class TransactionFormViewModel @Inject constructor(
     private val addTransactionUseCase: AddTransactionUseCase,
     private val updateTransactionUseCase: UpdateTransactionUseCase,
     private val getTransactionByIdUseCase: GetTransactionByIdUseCase,
-    private val getCategoriesUseCase: GetCategoriesUseCase
+    private val getCategoriesUseCase: GetCategoriesUseCase,
+    private val saveConfirmedReceiptExpenseUseCase: SaveConfirmedReceiptExpenseUseCase,
+    private val attachReceiptToExistingTransactionUseCase: AttachReceiptToExistingTransactionUseCase
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(TransactionFormUiState())
@@ -234,6 +241,30 @@ class TransactionFormViewModel @Inject constructor(
         }
     }
 
+    fun applyReceiptDraft(draft: ReceiptFormDraft) {
+        _uiState.update { current ->
+            current.copy(
+                title = draft.merchantName.ifBlank { current.title },
+                amountInput = draft.amountInput.ifBlank { current.amountInput },
+                transactionDate = draft.transactionDate ?: current.transactionDate,
+                selectedCategoryId = draft.categoryId ?: current.selectedCategoryId,
+                paymentMethod = draft.paymentMethod ?: current.paymentMethod,
+                description = draft.description ?: current.description,
+                attachedStagedReceipt = draft.stagedImage,
+                amountError = null,
+                titleError = null,
+                categoryError = null,
+                dateError = null,
+                descriptionError = null,
+                submitError = null
+            )
+        }
+    }
+
+    fun clearAttachedReceipt() {
+        _uiState.update { it.copy(attachedStagedReceipt = null) }
+    }
+
     fun submit() {
         val snapshot = _uiState.value
         if (snapshot.isSubmitting || snapshot.isLoadingInitial || snapshot.notFoundError != null) {
@@ -289,7 +320,7 @@ class TransactionFormViewModel @Inject constructor(
 
         viewModelScope.launch {
             val result = if (snapshot.isEditMode && snapshot.transactionId != null) {
-                updateTransactionUseCase(
+                val updateResult = updateTransactionUseCase(
                     transactionId = snapshot.transactionId,
                     type = snapshot.type,
                     title = snapshot.title,
@@ -298,6 +329,30 @@ class TransactionFormViewModel @Inject constructor(
                     transactionDate = snapshot.transactionDate,
                     paymentMethod = snapshot.paymentMethod,
                     description = snapshot.description
+                )
+                val staged = snapshot.attachedStagedReceipt
+                if (updateResult.isSuccess && staged != null) {
+                    val attachResult = attachReceiptToExistingTransactionUseCase(
+                        transactionId = snapshot.transactionId,
+                        stagedImage = staged
+                    )
+                    if (attachResult.isFailure) {
+                        Result.failure(attachResult.exceptionOrNull()!!)
+                    } else {
+                        updateResult
+                    }
+                } else {
+                    updateResult
+                }
+            } else if (snapshot.attachedStagedReceipt != null && snapshot.type == TransactionType.EXPENSE) {
+                saveConfirmedReceiptExpenseUseCase(
+                    title = snapshot.title,
+                    amountInput = snapshot.amountInput,
+                    categoryId = selectedCategory!!.id,
+                    transactionDate = snapshot.transactionDate,
+                    paymentMethod = snapshot.paymentMethod,
+                    description = snapshot.description,
+                    stagedImage = snapshot.attachedStagedReceipt
                 )
             } else {
                 addTransactionUseCase(

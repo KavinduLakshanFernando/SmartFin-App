@@ -4,11 +4,13 @@ import androidx.room.withTransaction
 import com.example.smartfin_app.data.local.SyncMetadataStore
 import com.example.smartfin_app.data.local.dao.CategoryDao
 import com.example.smartfin_app.data.local.dao.OutboxDao
+import com.example.smartfin_app.data.local.dao.ReceiptAttachmentDao
 import com.example.smartfin_app.data.local.dao.TransactionConflictDao
 import com.example.smartfin_app.data.local.dao.TransactionDao
 import com.example.smartfin_app.data.local.database.SmartFinDatabase
 import com.example.smartfin_app.data.local.entity.OutboxEntity
 import com.example.smartfin_app.data.local.entity.TransactionEntity
+import com.example.smartfin_app.data.local.receipt.ReceiptFileDataSource
 import com.example.smartfin_app.data.mapper.CategoryMapper
 import com.example.smartfin_app.data.mapper.OutboxPayloadSerializer
 import com.example.smartfin_app.data.mapper.RemoteTransactionMapper
@@ -49,6 +51,8 @@ class SyncRepositoryImpl @Inject constructor(
     private val categoryDao: CategoryDao,
     private val outboxDao: OutboxDao,
     private val conflictDao: TransactionConflictDao,
+    private val receiptAttachmentDao: ReceiptAttachmentDao,
+    private val receiptFileDataSource: ReceiptFileDataSource,
     private val remoteDataSource: RemoteTransactionDataSource,
     private val networkMonitor: NetworkMonitor,
     private val syncMetadataStore: SyncMetadataStore,
@@ -199,6 +203,7 @@ class SyncRepositoryImpl @Inject constructor(
 
         return try {
             var shouldScheduleSync = false
+            val attachmentFilesToDelete = mutableListOf<String>()
             database.withTransaction {
                 val conflict = conflictDao.getByTransactionId(userId, transactionId)
                     ?: throw IllegalStateException("Conflict record no longer exists.")
@@ -233,6 +238,13 @@ class SyncRepositoryImpl @Inject constructor(
                         transactionDao.upsert(resolvedEntity)
                         outboxDao.deleteAllForTransaction(userId, transactionId)
                         conflictDao.deleteForTransaction(userId, transactionId)
+                        if (conflict.remoteIsDeleted) {
+                            val attachments = receiptAttachmentDao.getAllByTransactionId(userId, transactionId)
+                            attachments.forEach { attachmentFilesToDelete += it.relativeFilePath }
+                            if (attachments.isNotEmpty()) {
+                                receiptAttachmentDao.deleteByTransactionId(userId, transactionId)
+                            }
+                        }
                     }
 
                     ConflictResolution.KEEP_LOCAL -> {
@@ -268,6 +280,9 @@ class SyncRepositoryImpl @Inject constructor(
                         shouldScheduleSync = true
                     }
                 }
+            }
+            attachmentFilesToDelete.forEach { relPath ->
+                receiptFileDataSource.deleteAttachmentFile(userId, relPath)
             }
             if (shouldScheduleSync) {
                 syncScheduler.scheduleUserSync(userId)
@@ -431,6 +446,7 @@ class SyncRepositoryImpl @Inject constructor(
             ensureVerifiedActiveUser(userId).onFailure { return Result.failure(it) }
 
             val now = System.currentTimeMillis()
+            val tombstoneAttachmentPaths = mutableListOf<String>()
             database.withTransaction {
                 categoryDao.insertAllIgnore(DefaultCategories.all.map(CategoryMapper::toEntity))
 
@@ -501,6 +517,13 @@ class SyncRepositoryImpl @Inject constructor(
                                     lastSyncedAt = now
                                 )
                             )
+                            if (remote.isDeleted) {
+                                val attachments = receiptAttachmentDao.getAllByTransactionId(userId, remote.id)
+                                attachments.forEach { tombstoneAttachmentPaths += it.relativeFilePath }
+                                if (attachments.isNotEmpty()) {
+                                    receiptAttachmentDao.deleteByTransactionId(userId, remote.id)
+                                }
+                            }
                         }
 
                         else -> {
@@ -517,6 +540,9 @@ class SyncRepositoryImpl @Inject constructor(
             }
 
             cursor = page.nextCursor
+            tombstoneAttachmentPaths.forEach { relPath ->
+                receiptFileDataSource.deleteAttachmentFile(userId, relPath)
+            }
             if (cursor == null) break
         }
         return Result.success(Unit)

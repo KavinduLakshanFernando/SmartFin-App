@@ -5,4 +5,5 @@
     <exclude domain="database" path="smartfin_database" />
     <exclude domain="database" path="smartfin_database-wal" />
     <exclude domain="database" path="smartfin_database-shm" />
+    <exclude domain="file" path="receipts" />
 </full-backup-content>

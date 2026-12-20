@@ -3,9 +3,11 @@ package com.example.smartfin_app.data.repository
 import androidx.room.withTransaction
 import com.example.smartfin_app.data.local.dao.CategoryDao
 import com.example.smartfin_app.data.local.dao.OutboxDao
+import com.example.smartfin_app.data.local.dao.ReceiptAttachmentDao
 import com.example.smartfin_app.data.local.dao.TransactionDao
 import com.example.smartfin_app.data.local.database.SmartFinDatabase
 import com.example.smartfin_app.data.local.entity.OutboxEntity
+import com.example.smartfin_app.data.local.receipt.ReceiptFileDataSource
 import com.example.smartfin_app.data.mapper.CategoryMapper
 import com.example.smartfin_app.data.mapper.OutboxPayloadSerializer
 import com.example.smartfin_app.data.mapper.TransactionMapper
@@ -35,6 +37,8 @@ class TransactionRepositoryImpl @Inject constructor(
     private val transactionDao: TransactionDao,
     private val categoryDao: CategoryDao,
     private val outboxDao: OutboxDao,
+    private val receiptAttachmentDao: ReceiptAttachmentDao,
+    private val receiptFileDataSource: ReceiptFileDataSource,
     private val syncScheduler: SyncScheduler
 ) : TransactionRepository {
 
@@ -237,6 +241,7 @@ class TransactionRepositoryImpl @Inject constructor(
         transactionId: String
     ): Result<Unit> {
         return try {
+            val filesToDelete = mutableListOf<String>()
             val deleted = database.withTransaction {
                 val existing = transactionDao.getByIdIncludingDeletedForUser(
                     userId = userId,
@@ -256,6 +261,12 @@ class TransactionRepositoryImpl @Inject constructor(
                 if (affectedRows == 0) return@withTransaction false
 
                 outboxDao.deleteIdleForTransaction(userId, transactionId)
+                val attachments = receiptAttachmentDao.getAllByTransactionId(userId, transactionId)
+                attachments.forEach { filesToDelete += it.relativeFilePath }
+                if (attachments.isNotEmpty()) {
+                    receiptAttachmentDao.deleteByTransactionId(userId, transactionId)
+                }
+
                 val tombstoned = existing.copy(
                     isDeleted = true,
                     deletedAt = deletedAt,
@@ -278,6 +289,9 @@ class TransactionRepositoryImpl @Inject constructor(
                 true
             }
             if (deleted) {
+                filesToDelete.forEach { relPath ->
+                    receiptFileDataSource.deleteAttachmentFile(userId, relPath)
+                }
                 syncScheduler.scheduleUserSync(userId)
                 Result.success(Unit)
             } else {

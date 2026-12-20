@@ -154,4 +154,33 @@ object SmartFinMigrations {
             }
         }
     }
+
+    val MIGRATION_2_3 = object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL(
+                """
+                CREATE TABLE IF NOT EXISTS `receipt_attachments` (
+                    `id` TEXT NOT NULL,
+                    `transactionId` TEXT NOT NULL,
+                    `userId` TEXT NOT NULL,
+                    `relativeFilePath` TEXT NOT NULL,
+                    `mimeType` TEXT NOT NULL,
+                    `fileSize` INTEGER NOT NULL,
+                    `imageHash` TEXT NOT NULL,
+                    `createdAt` INTEGER NOT NULL,
+                    PRIMARY KEY(`id`)
+                )
+                """.trimIndent()
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_receipt_attachments_userId` ON `receipt_attachments` (`userId`)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_receipt_attachments_userId_transactionId` ON `receipt_attachments` (`userId`, `transactionId`)"
+            )
+            db.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_receipt_attachments_userId_imageHash` ON `receipt_attachments` (`userId`, `imageHash`)"
+            )
+        }
+    }
 }

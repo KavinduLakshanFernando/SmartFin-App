@@ -3,12 +3,14 @@ package com.example.smartfin_app.presentation.screens.transactions.details
 import com.example.smartfin_app.domain.model.AuthUser
 import com.example.smartfin_app.domain.model.Transaction
 import com.example.smartfin_app.domain.model.TransactionType
+import com.example.smartfin_app.domain.usecase.receipt.ObserveReceiptAttachmentUseCase
 import com.example.smartfin_app.domain.usecase.sync.ObserveSyncOverviewUseCase
 import com.example.smartfin_app.domain.usecase.sync.ResolveTransactionConflictUseCase
 import com.example.smartfin_app.domain.usecase.transaction.DeleteTransactionUseCase
 import com.example.smartfin_app.domain.usecase.transaction.GetTransactionByIdUseCase
 import com.example.smartfin_app.testutil.FakeAuthRepository
 import com.example.smartfin_app.testutil.FakeCategoryRepository
+import com.example.smartfin_app.testutil.FakeReceiptAttachmentRepository
 import com.example.smartfin_app.testutil.FakeSyncRepository
 import com.example.smartfin_app.testutil.FakeTransactionRepository
 import com.example.smartfin_app.testutil.MainDispatcherRule
@@ -38,6 +40,7 @@ class TransactionDetailsViewModelTest {
     private val categoryRepository = FakeCategoryRepository()
     private val transactionRepository = FakeTransactionRepository()
     private val syncRepository = FakeSyncRepository()
+    private val attachmentRepository = FakeReceiptAttachmentRepository(transactionRepository)
 
     private val userA = AuthUser("user-a", "a@smartfin.lk", "User A", isEmailVerified = true)
     private val userB = AuthUser("user-b", "b@smartfin.lk", "User B", isEmailVerified = true)
@@ -60,6 +63,10 @@ class TransactionDetailsViewModelTest {
             resolveTransactionConflictUseCase = ResolveTransactionConflictUseCase(
                 authRepository,
                 syncRepository
+            ),
+            observeReceiptAttachmentUseCase = ObserveReceiptAttachmentUseCase(
+                authRepository,
+                attachmentRepository
             )
         )
     }

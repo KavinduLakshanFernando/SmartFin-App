@@ -22,9 +22,17 @@ import com.example.smartfin_app.domain.model.Transaction
 import com.example.smartfin_app.domain.model.TransactionConflict
 import com.example.smartfin_app.domain.model.TransactionType
 import com.example.smartfin_app.domain.model.TransactionWithCategory
+import com.example.smartfin_app.domain.model.receipt.ReceiptFieldUncertainty
+import com.example.smartfin_app.domain.model.receipt.StagedReceiptImage
 import com.example.smartfin_app.presentation.components.SyncDetailsBottomSheet
 import com.example.smartfin_app.presentation.screens.dashboard.DashboardScreen
 import com.example.smartfin_app.presentation.screens.dashboard.DashboardUiState
+import com.example.smartfin_app.presentation.screens.receipt.confirmation.ReceiptConfirmationScreen
+import com.example.smartfin_app.presentation.screens.receipt.confirmation.ReceiptConfirmationUiState
+import com.example.smartfin_app.presentation.screens.receipt.processing.ReceiptProcessingScreen
+import com.example.smartfin_app.presentation.screens.receipt.processing.ReceiptProcessingUiState
+import com.example.smartfin_app.presentation.screens.receipt.scanner.ReceiptScannerScreen
+import com.example.smartfin_app.presentation.screens.receipt.scanner.ReceiptScannerUiState
 import com.example.smartfin_app.presentation.screens.transactions.details.TransactionDetailsContent
 import com.example.smartfin_app.presentation.screens.transactions.details.TransactionDetailsUiState
 import com.example.smartfin_app.presentation.screens.transactions.form.TransactionFormContent
@@ -364,6 +372,90 @@ class TransactionUiRenderTest {
         composeRule.onNodeWithText("Use cloud").assertIsDisplayed()
         composeRule.onNodeWithText("Keep local").assertIsDisplayed()
         saveDialogOrLastRootScreenshot("phase06_sync_sheet_dark.png")
+    }
+
+    @Test
+    fun receiptScanner_rendersDark() {
+        composeRule.setContent {
+            SmartFinTheme(darkTheme = true) {
+                ReceiptScannerScreen(
+                    uiState = ReceiptScannerUiState(
+                        hasCameraPermission = true,
+                        hasCameraHardware = true,
+                        isFlashSupported = true
+                    ),
+                    cameraPreviewContent = {},
+                    onBack = {},
+                    onCaptureClick = {},
+                    onToggleFlash = {},
+                    onOpenGallery = {},
+                    onRequestPermission = {}
+                )
+            }
+        }
+        composeRule.onNodeWithText("Position your receipt inside the frame").assertIsDisplayed()
+        composeRule.onNodeWithText("Import from Gallery").assertIsDisplayed()
+        saveScreenshot("phase07_scanner_dark.png")
+    }
+
+    @Test
+    fun receiptProcessing_rendersLight() {
+        composeRule.setContent {
+            SmartFinTheme(darkTheme = false) {
+                ReceiptProcessingScreen(
+                    uiState = ReceiptProcessingUiState(isScanning = true),
+                    onRetry = {},
+                    onEnterManually = {},
+                    onCancel = {}
+                )
+            }
+        }
+        composeRule.onNodeWithText("Reading your receipt").assertIsDisplayed()
+        saveScreenshot("phase07_processing_light.png")
+    }
+
+    @Test
+    fun receiptConfirmation_rendersDark() {
+        composeRule.setContent {
+            SmartFinTheme(darkTheme = true) {
+                ReceiptConfirmationScreen(
+                    uiState = ReceiptConfirmationUiState(
+                        stagedImage = StagedReceiptImage(
+                            "st-preview",
+                            "receipt_staging/u/st.jpg",
+                            "image/jpeg",
+                            184_320L,
+                            "hash",
+                            1000,
+                            1500
+                        ),
+                        merchantName = "Keells Super",
+                        amountInput = "4250.00",
+                        selectedCategoryId = "exp_groceries",
+                        suggestedCategoryId = "exp_groceries",
+                        categorySuggestionReason = "Rule-based keyword match: 'keells'",
+                        uncertainties = setOf(ReceiptFieldUncertainty.DATE_AMBIGUOUS),
+                        categories = DefaultCategories.byType(TransactionType.EXPENSE)
+                    ),
+                    thumbnailBitmap = null,
+                    onBack = {},
+                    onRescan = {},
+                    onViewReceipt = {},
+                    onMerchantChange = {},
+                    onAmountChange = {},
+                    onDateSelected = {},
+                    onCategorySelected = {},
+                    onPaymentMethodSelected = {},
+                    onDescriptionChange = {},
+                    onDismissDuplicateWarning = {},
+                    onConfirmAnywayDuplicate = {},
+                    onConfirmSave = {}
+                )
+            }
+        }
+        composeRule.onNodeWithText("Review receipt").assertIsDisplayed()
+        composeRule.onNodeWithText("Confirm & Save").assertIsDisplayed()
+        saveScreenshot("phase07_confirmation_dark.png")
     }
 
     private fun saveScreenshot(fileName: String) {

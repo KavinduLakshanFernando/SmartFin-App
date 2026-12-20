@@ -150,7 +150,12 @@ class SmartFinNavigationPolicyTest {
             SmartFinRoute.AddIncome,
             SmartFinRoute.AddExpense,
             SmartFinRoute.TransactionDetails("tx-1"),
-            SmartFinRoute.EditTransaction("tx-1")
+            SmartFinRoute.EditTransaction("tx-1"),
+            SmartFinRoute.ReceiptScanner,
+            SmartFinRoute.ReceiptPreview,
+            SmartFinRoute.ReceiptProcessing,
+            SmartFinRoute.ReceiptConfirmation,
+            SmartFinRoute.ReceiptViewer("receipts/u1/a.jpg", isStaged = false)
         )
         protectedTransactionRoutes.forEach { route ->
             assertTrue(SmartFinNavigationPolicy.isProtectedRoute(route))

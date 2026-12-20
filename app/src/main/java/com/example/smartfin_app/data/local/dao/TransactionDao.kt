@@ -203,6 +203,23 @@ interface TransactionDao {
     @Query("SELECT COUNT(*) FROM transactions WHERE userId = :userId AND syncStatus = :status")
     fun observeCountBySyncStatus(userId: String, status: SyncStatus): Flow<Int>
 
+    @Query(
+        """
+        SELECT * FROM transactions
+        WHERE userId = :userId
+          AND isDeleted = 0
+          AND amountMinor = :amountMinor
+          AND transactionDate BETWEEN :startDate AND :endDate
+        ORDER BY updatedAt DESC
+        """
+    )
+    suspend fun getByAmountAndDateRangeForUser(
+        userId: String,
+        amountMinor: Long,
+        startDate: LocalDate,
+        endDate: LocalDate
+    ): List<TransactionEntity>
+
     @Query("DELETE FROM transactions WHERE id = :id AND userId = :userId")
     suspend fun deleteForUser(userId: String, id: String): Int
 }

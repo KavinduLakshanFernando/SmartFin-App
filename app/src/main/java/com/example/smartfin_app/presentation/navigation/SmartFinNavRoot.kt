@@ -24,6 +24,12 @@ import com.example.smartfin_app.presentation.screens.auth.login.LoginRoute
 import com.example.smartfin_app.presentation.screens.auth.register.RegisterRoute
 import com.example.smartfin_app.presentation.screens.dashboard.DashboardRoute
 import com.example.smartfin_app.presentation.screens.onboarding.OnboardingScreen
+import com.example.smartfin_app.presentation.screens.receipt.ReceiptFlowViewModel
+import com.example.smartfin_app.presentation.screens.receipt.confirmation.ReceiptConfirmationRoute
+import com.example.smartfin_app.presentation.screens.receipt.preview.ReceiptPreviewRoute
+import com.example.smartfin_app.presentation.screens.receipt.processing.ReceiptProcessingRoute
+import com.example.smartfin_app.presentation.screens.receipt.scanner.ReceiptScannerRoute
+import com.example.smartfin_app.presentation.screens.receipt.viewer.ReceiptViewerRoute
 import com.example.smartfin_app.presentation.screens.splash.SplashRoute
 import com.example.smartfin_app.presentation.screens.transactions.details.TransactionDetailsScreen
 import com.example.smartfin_app.presentation.screens.transactions.form.AddTransactionScreen
@@ -33,11 +39,13 @@ import com.example.smartfin_app.presentation.screens.transactions.history.Transa
 @Composable
 fun SmartFinNavRoot(
     modifier: Modifier = Modifier,
-    sessionViewModel: AuthSessionViewModel = hiltViewModel()
+    sessionViewModel: AuthSessionViewModel = hiltViewModel(),
+    receiptFlowViewModel: ReceiptFlowViewModel = hiltViewModel()
 ) {
     val backStack = rememberNavBackStack(SmartFinRoute.Splash)
     val sessionState by sessionViewModel.sessionState.collectAsStateWithLifecycle()
     val onboardingCompleted by sessionViewModel.onboardingCompleted.collectAsStateWithLifecycle()
+    val receiptFlowState by receiptFlowViewModel.flowState.collectAsStateWithLifecycle()
     var verificationNotice by rememberSaveable { mutableStateOf<String?>(null) }
 
     val currentTopRoute = backStack.lastOrNull() as? SmartFinRoute
@@ -169,6 +177,7 @@ fun SmartFinNavRoot(
                         openProtected(SmartFinRoute.AddExpense)
                     },
                     onOpenScanReceipt = dropUnlessResumed {
+                        receiptFlowViewModel.startNewScan(returnToForm = false)
                         openProtected(SmartFinRoute.ReceiptScanner)
                     },
                     onOpenBudgets = dropUnlessResumed {
@@ -207,6 +216,7 @@ fun SmartFinNavRoot(
                         openProtected(SmartFinRoute.AddExpense)
                     },
                     onOpenScanReceipt = dropUnlessResumed {
+                        receiptFlowViewModel.startNewScan(returnToForm = false)
                         openProtected(SmartFinRoute.ReceiptScanner)
                     },
                     onSelectBottomNavTab = { tab ->
@@ -215,7 +225,10 @@ fun SmartFinNavRoot(
                                 backStack.navigateClearingBackStack(SmartFinRoute.Dashboard)
 
                             SmartFinBottomNavTab.Transactions -> Unit
-                            SmartFinBottomNavTab.Scan -> openProtected(SmartFinRoute.ReceiptScanner)
+                            SmartFinBottomNavTab.Scan -> {
+                                receiptFlowViewModel.startNewScan(returnToForm = false)
+                                openProtected(SmartFinRoute.ReceiptScanner)
+                            }
                             SmartFinBottomNavTab.Analytics -> openProtected(SmartFinRoute.Analytics)
                             SmartFinBottomNavTab.Profile -> openProtected(SmartFinRoute.Profile)
                         }
@@ -236,9 +249,17 @@ fun SmartFinNavRoot(
                 AddTransactionScreen(
                     type = TransactionType.EXPENSE,
                     onBack = { backStack.navigateUp() },
-                    onSaved = { backStack.navigateUp() },
+                    onSaved = {
+                        receiptFlowViewModel.clearFlow(discardFiles = false)
+                        backStack.navigateUp()
+                    },
                     onOpenScanReceipt = dropUnlessResumed {
+                        receiptFlowViewModel.startNewScan(returnToForm = true)
                         openProtected(SmartFinRoute.ReceiptScanner)
+                    },
+                    pendingReceiptDraft = receiptFlowState.pendingFormDraft,
+                    onConsumeReceiptDraft = {
+                        receiptFlowViewModel.consumePendingFormDraft()
                     }
                 )
             }
@@ -248,6 +269,14 @@ fun SmartFinNavRoot(
                     onBack = { backStack.navigateUp() },
                     onEditTransaction = { transactionId ->
                         openProtected(SmartFinRoute.EditTransaction(transactionId))
+                    },
+                    onViewReceipt = { relativeFilePath ->
+                        openProtected(
+                            SmartFinRoute.ReceiptViewer(
+                                relativePath = relativeFilePath,
+                                isStaged = false
+                            )
+                        )
                     }
                 )
             }
@@ -259,14 +288,90 @@ fun SmartFinNavRoot(
                 )
             }
             entry<SmartFinRoute.ReceiptScanner> {
-                TemporaryDestinationScreen(
-                    route = SmartFinRoute.ReceiptScanner,
-                    onBack = { backStack.navigateUp() }
+                ReceiptScannerRoute(
+                    onBack = {
+                        receiptFlowViewModel.clearFlow(discardFiles = true)
+                        backStack.navigateUp()
+                    },
+                    onImageStaged = { staged ->
+                        receiptFlowViewModel.setStagedImage(staged)
+                        openProtected(SmartFinRoute.ReceiptPreview)
+                    }
+                )
+            }
+            entry<SmartFinRoute.ReceiptPreview> {
+                ReceiptPreviewRoute(
+                    stagedImage = receiptFlowState.stagedImage,
+                    loadBitmap = receiptFlowViewModel::loadBitmapSafely,
+                    onImageUpdated = receiptFlowViewModel::setStagedImage,
+                    onRetake = {
+                        val returnToForm = receiptFlowState.returnToFormMode
+                        receiptFlowViewModel.startNewScan(returnToForm = returnToForm)
+                        if (!backStack.navigateUp()) {
+                            openProtected(SmartFinRoute.ReceiptScanner)
+                        }
+                    },
+                    onProceedToOcr = {
+                        openProtected(SmartFinRoute.ReceiptProcessing)
+                    }
+                )
+            }
+            entry<SmartFinRoute.ReceiptProcessing> {
+                ReceiptProcessingRoute(
+                    stagedImage = receiptFlowState.stagedImage,
+                    onCancel = { backStack.navigateUp() },
+                    onCompleted = { scanResult ->
+                        receiptFlowViewModel.setScanResult(scanResult)
+                        if (SmartFinNavigationPolicy.canAccessRoute(
+                                SmartFinRoute.ReceiptConfirmation,
+                                sessionState
+                            )
+                        ) {
+                            backStack.navigateReplaceTop(SmartFinRoute.ReceiptConfirmation)
+                        }
+                    }
                 )
             }
             entry<SmartFinRoute.ReceiptConfirmation> {
-                TemporaryDestinationScreen(
-                    route = SmartFinRoute.ReceiptConfirmation,
+                ReceiptConfirmationRoute(
+                    scanResult = receiptFlowState.scanResult,
+                    returnToFormMode = receiptFlowState.returnToFormMode,
+                    resolveStagedFile = receiptFlowViewModel::resolveStagedFile,
+                    loadBitmap = receiptFlowViewModel::loadBitmapSafely,
+                    onBack = {
+                        receiptFlowViewModel.clearFlow(discardFiles = true)
+                        backStack.navigateUp()
+                    },
+                    onRescan = {
+                        val returnToForm = receiptFlowState.returnToFormMode
+                        receiptFlowViewModel.startNewScan(returnToForm = returnToForm)
+                        backStack.navigateUp()
+                    },
+                    onViewReceiptImage = { relativePath ->
+                        openProtected(
+                            SmartFinRoute.ReceiptViewer(
+                                relativePath = relativePath,
+                                isStaged = true
+                            )
+                        )
+                    },
+                    onSavedTransaction = { transactionId ->
+                        receiptFlowViewModel.clearFlow(discardFiles = false)
+                        backStack.navigateClearingBackStack(SmartFinRoute.Dashboard)
+                        openProtected(SmartFinRoute.TransactionDetails(transactionId))
+                    },
+                    onApplyDraftToForm = { draft ->
+                        receiptFlowViewModel.setPendingFormDraft(draft)
+                        while (backStack.lastOrNull() != SmartFinRoute.AddExpense && backStack.size > 1) {
+                            backStack.navigateUp()
+                        }
+                    }
+                )
+            }
+            entry<SmartFinRoute.ReceiptViewer> { key ->
+                ReceiptViewerRoute(
+                    relativePath = key.relativePath,
+                    isStaged = key.isStaged,
                     onBack = { backStack.navigateUp() }
                 )
             }
