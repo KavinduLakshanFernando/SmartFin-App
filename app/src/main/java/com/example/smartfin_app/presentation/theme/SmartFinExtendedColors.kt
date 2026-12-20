@@ -5,49 +5,68 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
 /**
- * Semantic SmartFin colours that extend Material 3 [androidx.compose.material3.ColorScheme].
+ * Semantic SmartFin colours from the Pen.dev design variables that extend Material 3
+ * [androidx.compose.material3.ColorScheme].
  */
 @Immutable
 data class SmartFinExtendedColors(
+    val surfaceAlt: Color,
+    val primarySoft: Color,
+    val accent: Color,
     val income: Color,
     val onIncome: Color,
+    val incomeText: Color,
     val incomeContainer: Color,
     val expense: Color,
     val onExpense: Color,
+    val expenseText: Color,
     val expenseContainer: Color,
     val warning: Color,
     val onWarning: Color,
+    val warningText: Color,
     val warningContainer: Color,
     val border: Color,
     val secondaryText: Color
 )
 
 val LightSmartFinExtendedColors = SmartFinExtendedColors(
+    surfaceAlt = LightSurfaceAlt,
+    primarySoft = LightPrimarySoft,
+    accent = LightAccent,
     income = IncomeGreen,
     onIncome = OnIncomeGreen,
-    incomeContainer = IncomeGreenContainerLight,
+    incomeText = IncomeTextLight,
+    incomeContainer = IncomeSoftLight,
     expense = ExpenseRed,
     onExpense = OnExpenseRed,
-    expenseContainer = ExpenseRedContainerLight,
+    expenseText = ExpenseTextLight,
+    expenseContainer = ExpenseSoftLight,
     warning = WarningAmber,
     onWarning = OnWarningAmber,
-    warningContainer = WarningAmberContainerLight,
-    border = BorderColor,
-    secondaryText = SecondaryText
+    warningText = WarningTextLight,
+    warningContainer = WarningSoftLight,
+    border = LightBorder,
+    secondaryText = LightSecondaryText
 )
 
 val DarkSmartFinExtendedColors = SmartFinExtendedColors(
+    surfaceAlt = DarkSurfaceAlt,
+    primarySoft = DarkPrimarySoft,
+    accent = DarkAccent,
     income = IncomeGreen,
     onIncome = OnIncomeGreen,
-    incomeContainer = IncomeGreenContainerDark,
+    incomeText = IncomeTextDark,
+    incomeContainer = IncomeSoftDark,
     expense = ExpenseRed,
     onExpense = OnExpenseRed,
-    expenseContainer = ExpenseRedContainerDark,
+    expenseText = ExpenseTextDark,
+    expenseContainer = ExpenseSoftDark,
     warning = WarningAmber,
     onWarning = OnWarningAmber,
-    warningContainer = WarningAmberContainerDark,
+    warningText = WarningTextDark,
+    warningContainer = WarningSoftDark,
     border = DarkBorder,
-    secondaryText = SecondaryText
+    secondaryText = DarkSecondaryText
 )
 
 val LocalSmartFinExtendedColors = staticCompositionLocalOf { LightSmartFinExtendedColors }

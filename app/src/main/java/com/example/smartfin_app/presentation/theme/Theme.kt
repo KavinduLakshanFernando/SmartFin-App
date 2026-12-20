@@ -14,56 +14,56 @@ import androidx.core.view.WindowCompat
 
 private val LightColorScheme = lightColorScheme(
     primary = PrimaryBlue,
-    onPrimary = OnPrimaryBlue,
-    primaryContainer = PrimaryBlueContainerLight,
-    onPrimaryContainer = OnPrimaryBlueContainerLight,
+    onPrimary = OnPrimaryWhite,
+    primaryContainer = LightPrimaryContainer,
+    onPrimaryContainer = OnLightPrimaryContainer,
     secondary = SecondaryBlue,
-    onSecondary = OnSecondaryBlue,
-    secondaryContainer = PrimaryBlueContainerLight,
-    onSecondaryContainer = OnPrimaryBlueContainerLight,
+    onSecondary = OnPrimaryWhite,
+    secondaryContainer = LightPrimarySoft,
+    onSecondaryContainer = LightAccent,
     tertiary = WarningAmber,
     onTertiary = OnWarningAmber,
-    tertiaryContainer = WarningAmberContainerLight,
-    onTertiaryContainer = OnWarningAmber,
+    tertiaryContainer = WarningSoftLight,
+    onTertiaryContainer = WarningTextLight,
     background = LightBackground,
     onBackground = LightPrimaryText,
     surface = LightSurface,
     onSurface = LightPrimaryText,
-    surfaceVariant = LightBackground,
-    onSurfaceVariant = SecondaryText,
-    outline = BorderColor,
+    surfaceVariant = LightSurfaceAlt,
+    onSurfaceVariant = LightSecondaryText,
+    outline = LightBorder,
     outlineVariant = OutlineVariantLight,
     error = ExpenseRed,
     onError = OnExpenseRed,
-    errorContainer = ExpenseRedContainerLight,
-    onErrorContainer = ExpenseRed
+    errorContainer = ExpenseSoftLight,
+    onErrorContainer = ExpenseTextLight
 )
 
 private val DarkColorScheme = darkColorScheme(
-    primary = SecondaryBlue,
-    onPrimary = OnPrimaryBlue,
-    primaryContainer = PrimaryBlueContainerDark,
-    onPrimaryContainer = OnPrimaryBlueContainerDark,
-    secondary = PrimaryBlue,
-    onSecondary = OnSecondaryBlue,
-    secondaryContainer = PrimaryBlueContainerDark,
-    onSecondaryContainer = OnPrimaryBlueContainerDark,
+    primary = PrimaryBlue,
+    onPrimary = OnPrimaryWhite,
+    primaryContainer = DarkPrimaryContainer,
+    onPrimaryContainer = OnDarkPrimaryContainer,
+    secondary = SecondaryBlue,
+    onSecondary = OnPrimaryWhite,
+    secondaryContainer = DarkPrimarySoft,
+    onSecondaryContainer = DarkAccent,
     tertiary = WarningAmber,
     onTertiary = OnWarningAmber,
-    tertiaryContainer = WarningAmberContainerDark,
-    onTertiaryContainer = DarkPrimaryText,
+    tertiaryContainer = WarningSoftDark,
+    onTertiaryContainer = WarningTextDark,
     background = DarkBackground,
     onBackground = DarkPrimaryText,
     surface = DarkSurface,
     onSurface = DarkPrimaryText,
-    surfaceVariant = DarkSurface,
-    onSurfaceVariant = SecondaryText,
+    surfaceVariant = DarkSurfaceAlt,
+    onSurfaceVariant = DarkSecondaryText,
     outline = DarkBorder,
     outlineVariant = OutlineVariantDark,
     error = ExpenseRed,
     onError = OnExpenseRed,
-    errorContainer = ExpenseRedContainerDark,
-    onErrorContainer = DarkPrimaryText
+    errorContainer = ExpenseSoftDark,
+    onErrorContainer = ExpenseTextDark
 )
 
 object SmartFinTheme {
@@ -81,11 +81,10 @@ object SmartFinTheme {
 @Composable
 fun SmartFinTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    // Disabled by default to preserve SmartFin branding.
+    // Disabled by default to preserve SmartFin Pen.dev branding.
     dynamicColor: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    // dynamicColor is intentionally unused until brand-safe dynamic theming is approved.
     @Suppress("UNUSED_PARAMETER")
     val ignoredDynamicColor = dynamicColor
 
@@ -97,7 +96,9 @@ fun SmartFinTheme(
     if (!view.isInEditMode) {
         SideEffect {
             val window = (view.context as? Activity)?.window ?: return@SideEffect
-            WindowCompat.getInsetsController(window, view).isAppearanceLightStatusBars = !darkTheme
+            val insetsController = WindowCompat.getInsetsController(window, view)
+            insetsController.isAppearanceLightStatusBars = !darkTheme
+            insetsController.isAppearanceLightNavigationBars = !darkTheme
         }
     }
 

@@ -22,6 +22,8 @@ fun SmartFinLoadingIndicator(
     message: String? = null,
     fullScreen: Boolean = false
 ) {
+    val extendedColors = SmartFinTheme.extendedColors
+
     Box(
         modifier = if (fullScreen) {
             modifier.fillMaxSize()
@@ -36,14 +38,14 @@ fun SmartFinLoadingIndicator(
         ) {
             CircularProgressIndicator(
                 modifier = Modifier.size(SmartFinDimens.iconSizeLg),
-                color = MaterialTheme.colorScheme.primary,
-                trackColor = SmartFinTheme.extendedColors.border
+                color = extendedColors.accent,
+                trackColor = extendedColors.surfaceAlt
             )
             if (message != null) {
                 Text(
                     text = message,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = SmartFinTheme.extendedColors.secondaryText,
+                    color = extendedColors.secondaryText,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(horizontal = SmartFinDimens.spacingMd)
                 )

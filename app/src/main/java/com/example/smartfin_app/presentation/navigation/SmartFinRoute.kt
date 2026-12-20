@@ -26,10 +26,19 @@ sealed interface SmartFinRoute : NavKey {
     data object ForgotPassword : SmartFinRoute
 
     @Serializable
+    data object EmailVerification : SmartFinRoute
+
+    @Serializable
     data object Dashboard : SmartFinRoute
 
     @Serializable
     data object Transactions : SmartFinRoute
+
+    @Serializable
+    data class TransactionDetails(val transactionId: String) : SmartFinRoute
+
+    @Serializable
+    data class EditTransaction(val transactionId: String) : SmartFinRoute
 
     @Serializable
     data object AddIncome : SmartFinRoute
@@ -74,8 +83,11 @@ fun SmartFinRoute.title(): String = when (this) {
     SmartFinRoute.Login -> "Login"
     SmartFinRoute.Registration -> "Registration"
     SmartFinRoute.ForgotPassword -> "Forgot Password"
+    SmartFinRoute.EmailVerification -> "Verify Email"
     SmartFinRoute.Dashboard -> "Dashboard"
     SmartFinRoute.Transactions -> "Transactions"
+    is SmartFinRoute.TransactionDetails -> "Transaction details"
+    is SmartFinRoute.EditTransaction -> "Edit Transaction"
     SmartFinRoute.AddIncome -> "Add Income"
     SmartFinRoute.AddExpense -> "Add Expense"
     SmartFinRoute.ReceiptScanner -> "Receipt Scanner"

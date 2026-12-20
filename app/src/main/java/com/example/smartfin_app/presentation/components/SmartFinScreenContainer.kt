@@ -2,8 +2,10 @@ package com.example.smartfin_app.presentation.components
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
@@ -16,8 +18,9 @@ fun SmartFinScreenContainer(
     topBar: @Composable () -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
     floatingActionButton: @Composable () -> Unit = {},
+    contentWindowInsets: WindowInsets = WindowInsets.safeDrawing,
     contentPadding: PaddingValues = PaddingValues(
-        horizontal = SmartFinDimens.spacingMd,
+        horizontal = SmartFinDimens.spacingLg,
         vertical = SmartFinDimens.spacingMd
     ),
     content: @Composable (PaddingValues) -> Unit
@@ -27,6 +30,7 @@ fun SmartFinScreenContainer(
         topBar = topBar,
         bottomBar = bottomBar,
         floatingActionButton = floatingActionButton,
+        contentWindowInsets = contentWindowInsets,
         containerColor = MaterialTheme.colorScheme.background,
         contentColor = MaterialTheme.colorScheme.onBackground
     ) { scaffoldPadding ->

@@ -1,0 +1,32 @@
+package com.example.smartfin_app.data.local.entity
+
+import androidx.room.Entity
+import androidx.room.Index
+import androidx.room.PrimaryKey
+import com.example.smartfin_app.domain.model.TransactionType
+import java.time.LocalDate
+
+@Entity(
+    tableName = "transactions",
+    indices = [
+        Index(value = ["userId"]),
+        Index(value = ["transactionDate"]),
+        Index(value = ["type"]),
+        Index(value = ["categoryId"]),
+        Index(value = ["userId", "transactionDate"])
+    ]
+)
+data class TransactionEntity(
+    @PrimaryKey
+    val id: String,
+    val userId: String,
+    val type: TransactionType,
+    val amountMinor: Long,
+    val categoryId: String,
+    val title: String,
+    val description: String?,
+    val paymentMethod: String?,
+    val transactionDate: LocalDate,
+    val createdAt: Long,
+    val updatedAt: Long
+)

@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.smartfin_app.presentation.theme.SmartFinDimens
+import com.example.smartfin_app.presentation.theme.SmartFinShapeTokens
 import com.example.smartfin_app.presentation.theme.SmartFinTheme
 
 @Composable
@@ -28,7 +29,7 @@ fun SmartFinCard(
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
+        shape = SmartFinShapeTokens.Card,
         colors = CardDefaults.cardColors(
             containerColor = containerColor,
             contentColor = contentColor

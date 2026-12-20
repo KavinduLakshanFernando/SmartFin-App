@@ -1,23 +1,65 @@
 package com.example.smartfin_app.presentation.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
 import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
-import com.example.smartfin_app.presentation.screens.auth.LoginScreen
+import com.example.smartfin_app.domain.model.TransactionType
+import com.example.smartfin_app.presentation.components.SmartFinBottomNavTab
+import com.example.smartfin_app.presentation.screens.auth.AuthSessionViewModel
+import com.example.smartfin_app.presentation.screens.auth.emailverification.EmailVerificationRoute
+import com.example.smartfin_app.presentation.screens.auth.forgotpassword.ForgotPasswordRoute
+import com.example.smartfin_app.presentation.screens.auth.login.LoginRoute
+import com.example.smartfin_app.presentation.screens.auth.register.RegisterRoute
 import com.example.smartfin_app.presentation.screens.dashboard.DashboardRoute
 import com.example.smartfin_app.presentation.screens.onboarding.OnboardingScreen
 import com.example.smartfin_app.presentation.screens.splash.SplashRoute
+import com.example.smartfin_app.presentation.screens.transactions.details.TransactionDetailsScreen
+import com.example.smartfin_app.presentation.screens.transactions.form.AddTransactionScreen
+import com.example.smartfin_app.presentation.screens.transactions.form.EditTransactionScreen
+import com.example.smartfin_app.presentation.screens.transactions.history.TransactionHistoryScreen
 
 @Composable
 fun SmartFinNavRoot(
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    sessionViewModel: AuthSessionViewModel = hiltViewModel()
 ) {
     val backStack = rememberNavBackStack(SmartFinRoute.Splash)
+    val sessionState by sessionViewModel.sessionState.collectAsStateWithLifecycle()
+    val onboardingCompleted by sessionViewModel.onboardingCompleted.collectAsStateWithLifecycle()
+    var verificationNotice by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val currentTopRoute = backStack.lastOrNull() as? SmartFinRoute
+    val openProtected: (SmartFinRoute) -> Unit = { destination ->
+        if (SmartFinNavigationPolicy.canAccessRoute(destination, sessionState)) {
+            backStack.navigate(destination)
+        }
+    }
+
+    LaunchedEffect(currentTopRoute, sessionState, onboardingCompleted) {
+        val redirect = SmartFinNavigationPolicy.resolveRedirect(
+            currentRoute = currentTopRoute,
+            sessionState = sessionState,
+            onboardingCompleted = onboardingCompleted
+        )
+        if (redirect != null && redirect != currentTopRoute) {
+            if (redirect != SmartFinRoute.EmailVerification) {
+                verificationNotice = null
+            }
+            backStack.navigateClearingBackStack(redirect)
+        }
+    }
 
     NavDisplay(
         backStack = backStack,
@@ -30,27 +72,33 @@ fun SmartFinNavRoot(
         entryProvider = entryProvider {
             entry<SmartFinRoute.Splash> {
                 SplashRoute(
-                    onContinue = dropUnlessResumed {
-                        backStack.navigateClearingBackStack(SmartFinRoute.Onboarding)
-                    }
+                    sessionState = sessionState,
+                    onRetrySessionCheck = sessionViewModel::retrySessionRestore,
+                    onSignOut = sessionViewModel::signOut
                 )
             }
 
             entry<SmartFinRoute.Onboarding> {
                 OnboardingScreen(
                     onContinueToLogin = dropUnlessResumed {
-                        backStack.navigate(SmartFinRoute.Login)
+                        sessionViewModel.completeOnboarding()
+                        backStack.navigateClearingBackStack(SmartFinRoute.Login)
                     },
                     onSkipToLogin = dropUnlessResumed {
-                        backStack.navigate(SmartFinRoute.Login)
+                        sessionViewModel.completeOnboarding()
+                        backStack.navigateClearingBackStack(SmartFinRoute.Login)
                     }
                 )
             }
 
             entry<SmartFinRoute.Login> {
-                LoginScreen(
-                    onContinueToDashboard = dropUnlessResumed {
+                LoginRoute(
+                    onNavigateToDashboard = {
                         backStack.navigateClearingBackStack(SmartFinRoute.Dashboard)
+                    },
+                    onNavigateToEmailVerification = {
+                        verificationNotice = null
+                        backStack.navigateClearingBackStack(SmartFinRoute.EmailVerification)
                     },
                     onOpenRegistration = dropUnlessResumed {
                         backStack.navigate(SmartFinRoute.Registration)
@@ -58,52 +106,155 @@ fun SmartFinNavRoot(
                     onOpenForgotPassword = dropUnlessResumed {
                         backStack.navigate(SmartFinRoute.ForgotPassword)
                     },
+                    onBack = if (SmartFinNavigationPolicy.canNavigateUp(backStack.size)) {
+                        { backStack.navigateUp() }
+                    } else {
+                        null
+                    }
+                )
+            }
+
+            entry<SmartFinRoute.Registration> {
+                RegisterRoute(
+                    onNavigateToEmailVerification = { notice ->
+                        verificationNotice = notice
+                        backStack.navigateClearingBackStack(SmartFinRoute.EmailVerification)
+                    },
+                    onNavigateToLogin = dropUnlessResumed {
+                        if (!backStack.navigateUp()) {
+                            backStack.navigateReplaceTop(SmartFinRoute.Login)
+                        }
+                    },
                     onBack = { backStack.navigateUp() }
+                )
+            }
+
+            entry<SmartFinRoute.ForgotPassword> {
+                ForgotPasswordRoute(
+                    onBackToLogin = {
+                        if (!backStack.navigateUp()) {
+                            backStack.navigateReplaceTop(SmartFinRoute.Login)
+                        }
+                    }
+                )
+            }
+
+            entry<SmartFinRoute.EmailVerification> {
+                EmailVerificationRoute(
+                    initialNotice = verificationNotice,
+                    onVerified = {
+                        verificationNotice = null
+                        backStack.navigateClearingBackStack(SmartFinRoute.Dashboard)
+                    },
+                    onSignedOut = {
+                        verificationNotice = null
+                        backStack.navigateClearingBackStack(SmartFinRoute.Login)
+                    }
                 )
             }
 
             entry<SmartFinRoute.Dashboard> {
                 DashboardRoute(
                     onOpenTransactions = dropUnlessResumed {
-                        backStack.navigate(SmartFinRoute.Transactions)
+                        openProtected(SmartFinRoute.Transactions)
                     },
-                    onOpenSettings = dropUnlessResumed {
-                        backStack.navigate(SmartFinRoute.Settings)
+                    onOpenTransactionDetails = { transactionId ->
+                        openProtected(SmartFinRoute.TransactionDetails(transactionId))
+                    },
+                    onOpenAddIncome = dropUnlessResumed {
+                        openProtected(SmartFinRoute.AddIncome)
+                    },
+                    onOpenAddExpense = dropUnlessResumed {
+                        openProtected(SmartFinRoute.AddExpense)
+                    },
+                    onOpenScanReceipt = dropUnlessResumed {
+                        openProtected(SmartFinRoute.ReceiptScanner)
+                    },
+                    onOpenBudgets = dropUnlessResumed {
+                        openProtected(SmartFinRoute.Budgets)
+                    },
+                    onOpenSavingsGoals = dropUnlessResumed {
+                        openProtected(SmartFinRoute.SavingsGoals)
+                    },
+                    onOpenAnalytics = dropUnlessResumed {
+                        openProtected(SmartFinRoute.Analytics)
+                    },
+                    onOpenAiInsights = dropUnlessResumed {
+                        openProtected(SmartFinRoute.AiInsights)
+                    },
+                    onOpenNotifications = dropUnlessResumed {
+                        openProtected(SmartFinRoute.Notifications)
                     },
                     onOpenProfile = dropUnlessResumed {
-                        backStack.navigate(SmartFinRoute.Profile)
+                        openProtected(SmartFinRoute.Profile)
+                    },
+                    onSignedOut = {
+                        backStack.navigateClearingBackStack(SmartFinRoute.Login)
                     }
                 )
             }
 
-            entry<SmartFinRoute.Registration> {
-                TemporaryDestinationScreen(
-                    route = SmartFinRoute.Registration,
-                    onBack = { backStack.navigateUp() }
-                )
-            }
-            entry<SmartFinRoute.ForgotPassword> {
-                TemporaryDestinationScreen(
-                    route = SmartFinRoute.ForgotPassword,
-                    onBack = { backStack.navigateUp() }
-                )
-            }
             entry<SmartFinRoute.Transactions> {
-                TemporaryDestinationScreen(
-                    route = SmartFinRoute.Transactions,
-                    onBack = { backStack.navigateUp() }
+                TransactionHistoryScreen(
+                    onOpenTransactionDetails = { transactionId ->
+                        openProtected(SmartFinRoute.TransactionDetails(transactionId))
+                    },
+                    onOpenAddIncome = dropUnlessResumed {
+                        openProtected(SmartFinRoute.AddIncome)
+                    },
+                    onOpenAddExpense = dropUnlessResumed {
+                        openProtected(SmartFinRoute.AddExpense)
+                    },
+                    onOpenScanReceipt = dropUnlessResumed {
+                        openProtected(SmartFinRoute.ReceiptScanner)
+                    },
+                    onSelectBottomNavTab = { tab ->
+                        when (tab) {
+                            SmartFinBottomNavTab.Home ->
+                                backStack.navigateClearingBackStack(SmartFinRoute.Dashboard)
+
+                            SmartFinBottomNavTab.Transactions -> Unit
+                            SmartFinBottomNavTab.Scan -> openProtected(SmartFinRoute.ReceiptScanner)
+                            SmartFinBottomNavTab.Analytics -> openProtected(SmartFinRoute.Analytics)
+                            SmartFinBottomNavTab.Profile -> openProtected(SmartFinRoute.Profile)
+                        }
+                    }
                 )
             }
             entry<SmartFinRoute.AddIncome> {
-                TemporaryDestinationScreen(
-                    route = SmartFinRoute.AddIncome,
-                    onBack = { backStack.navigateUp() }
+                AddTransactionScreen(
+                    type = TransactionType.INCOME,
+                    onBack = { backStack.navigateUp() },
+                    onSaved = { backStack.navigateUp() },
+                    onOpenScanReceipt = dropUnlessResumed {
+                        openProtected(SmartFinRoute.ReceiptScanner)
+                    }
                 )
             }
             entry<SmartFinRoute.AddExpense> {
-                TemporaryDestinationScreen(
-                    route = SmartFinRoute.AddExpense,
-                    onBack = { backStack.navigateUp() }
+                AddTransactionScreen(
+                    type = TransactionType.EXPENSE,
+                    onBack = { backStack.navigateUp() },
+                    onSaved = { backStack.navigateUp() },
+                    onOpenScanReceipt = dropUnlessResumed {
+                        openProtected(SmartFinRoute.ReceiptScanner)
+                    }
+                )
+            }
+            entry<SmartFinRoute.TransactionDetails> { key ->
+                TransactionDetailsScreen(
+                    transactionId = key.transactionId,
+                    onBack = { backStack.navigateUp() },
+                    onEditTransaction = { transactionId ->
+                        openProtected(SmartFinRoute.EditTransaction(transactionId))
+                    }
+                )
+            }
+            entry<SmartFinRoute.EditTransaction> { key ->
+                EditTransactionScreen(
+                    transactionId = key.transactionId,
+                    onBack = { backStack.navigateUp() },
+                    onSaved = { backStack.navigateUp() }
                 )
             }
             entry<SmartFinRoute.ReceiptScanner> {

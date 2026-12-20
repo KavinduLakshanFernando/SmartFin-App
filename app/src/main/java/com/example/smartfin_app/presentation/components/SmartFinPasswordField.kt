@@ -1,10 +1,14 @@
 package com.example.smartfin_app.presentation.components
 
 import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -16,6 +20,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import com.example.smartfin_app.presentation.theme.SmartFinDimens
+import com.example.smartfin_app.presentation.theme.SmartFinTheme
 
 @Composable
 fun SmartFinPasswordField(
@@ -44,6 +49,7 @@ fun SmartFinPasswordField(
         singleLine = true,
         keyboardType = KeyboardType.Password,
         imeAction = imeAction,
+        leadingIcon = Icons.Outlined.Lock,
         visualTransformation = if (passwordVisible) {
             VisualTransformation.None
         } else {
@@ -51,17 +57,27 @@ fun SmartFinPasswordField(
         },
         keyboardActions = keyboardActions,
         trailingIcon = {
-            TextButton(
+            IconButton(
                 onClick = { passwordVisible = !passwordVisible },
+                enabled = enabled,
                 modifier = Modifier.defaultMinSize(
                     minWidth = SmartFinDimens.minTouchTarget,
                     minHeight = SmartFinDimens.minTouchTarget
                 )
             ) {
-                Text(
-                    text = if (passwordVisible) "Hide" else "Show",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary
+                Icon(
+                    imageVector = if (passwordVisible) {
+                        Icons.Outlined.Visibility
+                    } else {
+                        Icons.Outlined.VisibilityOff
+                    },
+                    contentDescription = if (passwordVisible) {
+                        "Hide password"
+                    } else {
+                        "Show password"
+                    },
+                    tint = SmartFinTheme.extendedColors.secondaryText,
+                    modifier = Modifier.size(SmartFinDimens.iconSizeMd)
                 )
             }
         }
