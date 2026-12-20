@@ -23,10 +23,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Notes
 import androidx.compose.material.icons.outlined.DocumentScanner
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.ErrorOutline
-import androidx.compose.material.icons.outlined.Notes
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -306,8 +306,8 @@ fun TransactionFormContent(
                     SmartFinErrorState(
                         title = "Transaction unavailable",
                         message = uiState.notFoundError,
-                        retryLabel = "Go Back",
-                        onRetryClick = onBack
+                        actionLabel = "Go Back",
+                        onActionClick = onBack
                     )
                 }
             }
@@ -336,7 +336,7 @@ fun TransactionFormContent(
                             extendedColors.expenseText
                         }
                         Surface(
-                            shape = SmartFinShapeTokens.TextField,
+                            shape = SmartFinShapeTokens.Input,
                             color = badgeColor
                         ) {
                             Text(
@@ -423,7 +423,7 @@ fun TransactionFormContent(
                         isError = uiState.descriptionError != null,
                         supportingText = uiState.descriptionError,
                         singleLine = false,
-                        leadingIcon = Icons.Outlined.Notes,
+                        leadingIcon = Icons.AutoMirrored.Outlined.Notes,
                         keyboardType = KeyboardType.Text,
                         imeAction = ImeAction.Done,
                         keyboardActions = KeyboardActions(
@@ -440,7 +440,7 @@ fun TransactionFormContent(
 
                     if (uiState.submitError != null) {
                         Surface(
-                            shape = SmartFinShapeTokens.TextField,
+                            shape = SmartFinShapeTokens.Input,
                             color = extendedColors.expenseContainer,
                             border = BorderStroke(1.dp, extendedColors.expense.copy(alpha = 0.3f)),
                             modifier = Modifier.fillMaxWidth()

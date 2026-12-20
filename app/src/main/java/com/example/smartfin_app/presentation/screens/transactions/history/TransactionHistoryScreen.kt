@@ -323,8 +323,8 @@ fun TransactionHistoryContent(
                         SmartFinErrorState(
                             title = "Unable to load transactions",
                             message = uiState.errorMessage,
-                            retryLabel = "Reset filters",
-                            onRetryClick = onClearFilters
+                            actionLabel = "Reset filters",
+                            onActionClick = onClearFilters
                         )
                     }
                 }

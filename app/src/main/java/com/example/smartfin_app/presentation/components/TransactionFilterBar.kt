@@ -43,6 +43,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.smartfin_app.domain.model.Category
 import com.example.smartfin_app.domain.model.TransactionType
 import com.example.smartfin_app.presentation.theme.OnPrimaryWhite

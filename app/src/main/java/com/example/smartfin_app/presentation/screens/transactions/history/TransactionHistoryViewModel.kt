@@ -2,7 +2,6 @@ package com.example.smartfin_app.presentation.screens.transactions.history
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.smartfin_app.core.utils.DateTimeUtils
 import com.example.smartfin_app.domain.model.Category
 import com.example.smartfin_app.domain.model.TransactionFilter
 import com.example.smartfin_app.domain.model.TransactionType
@@ -305,6 +304,6 @@ class TransactionHistoryViewModel @Inject constructor(
 
     private companion object {
         val DATE_GROUP_FORMATTER: DateTimeFormatter =
-            DateTimeFormatter.ofPattern(DateTimeUtils.DISPLAY_DATE_PATTERN, Locale.ENGLISH)
+            DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
     }
 }

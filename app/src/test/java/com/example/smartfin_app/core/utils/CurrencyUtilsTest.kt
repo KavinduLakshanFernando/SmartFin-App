@@ -16,15 +16,17 @@ class CurrencyUtilsTest {
 
     @Test
     fun formatMinorLkr_formatsExactMinorUnitsWithCommas() {
-        assertEquals("LKR 0.00", CurrencyUtils.formatMinorLkr(0L))
-        assertEquals("LKR 1,250.50", CurrencyUtils.formatMinorLkr(125050L))
-        assertEquals("LKR 50.05", CurrencyUtils.formatMinorLkr(5005L))
+        assertEquals("Rs. 0.00", CurrencyUtils.formatMinorLkr(0L))
+        assertEquals("Rs. 1,250.50", CurrencyUtils.formatMinorLkr(125050L))
+        assertEquals("Rs. 50.05", CurrencyUtils.formatMinorLkr(5005L))
+        assertEquals("LKR 1,250.50", CurrencyUtils.formatMinorLkr(125050L, useCodePrefix = true))
     }
 
     @Test
     fun formatSignedMinorLkr_usesSemanticSignPrefixes() {
-        assertEquals("+ LKR 1,250.50", CurrencyUtils.formatSignedMinorLkr(125050L, isIncome = true))
-        assertEquals("- LKR 450.25", CurrencyUtils.formatSignedMinorLkr(45025L, isIncome = false))
+        assertEquals("+ Rs. 1,250.50", CurrencyUtils.formatSignedMinorLkr(125050L, isIncome = true))
+        assertEquals("− Rs. 450.25", CurrencyUtils.formatSignedMinorLkr(45025L, isIncome = false))
+        assertEquals("+ LKR 1,250.50", CurrencyUtils.formatSignedMinorLkr(125050L, isIncome = true, useCodePrefix = true))
     }
 
     @Test

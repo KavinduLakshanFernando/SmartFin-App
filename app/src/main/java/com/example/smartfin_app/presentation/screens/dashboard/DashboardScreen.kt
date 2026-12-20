@@ -867,7 +867,7 @@ private fun RealSpendingOverviewCard(
                     modifier = Modifier
                         .weight(entry.totalMinor.coerceAtLeast(1L).toFloat())
                         .height(8.dp)
-                        .background(style.tintColor)
+                        .background(style.tint)
                 )
             }
         }
@@ -893,7 +893,7 @@ private fun RealSpendingOverviewCard(
                         Icon(
                             imageVector = style.icon,
                             contentDescription = null,
-                            tint = style.tintColor,
+                            tint = style.tint,
                             modifier = Modifier.size(18.dp)
                         )
                     }

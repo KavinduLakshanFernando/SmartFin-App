@@ -1,6 +1,7 @@
 package com.example.smartfin_app.presentation.components
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.CardGiftcard
@@ -11,7 +12,6 @@ import androidx.compose.material.icons.outlined.LocalHospital
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.Movie
 import androidx.compose.material.icons.outlined.Payments
-import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Restaurant
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.ShoppingBag
@@ -45,7 +45,7 @@ object CategoryIconMapper {
         DefaultCategories.ICON_GROCERIES -> Icons.Outlined.ShoppingCart
         DefaultCategories.ICON_TRANSPORT -> Icons.Outlined.DirectionsBus
         DefaultCategories.ICON_SHOPPING -> Icons.Outlined.ShoppingBag
-        DefaultCategories.ICON_BILLS -> Icons.Outlined.ReceiptLong
+        DefaultCategories.ICON_BILLS -> Icons.AutoMirrored.Outlined.ReceiptLong
         DefaultCategories.ICON_HEALTHCARE -> Icons.Outlined.LocalHospital
         DefaultCategories.ICON_EDUCATION -> Icons.Outlined.School
         DefaultCategories.ICON_ENTERTAINMENT -> Icons.Outlined.Movie

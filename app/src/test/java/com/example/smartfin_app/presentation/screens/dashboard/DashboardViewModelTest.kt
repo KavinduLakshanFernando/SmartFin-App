@@ -47,7 +47,6 @@ class DashboardViewModelTest {
             ),
             observeCategoryExpensesUseCase = ObserveCategoryExpensesUseCase(
                 fakeAuthRepository,
-                fakeCategoryRepository,
                 fakeTransactionRepository
             ),
             observeRecentTransactionsUseCase = ObserveRecentTransactionsUseCase(

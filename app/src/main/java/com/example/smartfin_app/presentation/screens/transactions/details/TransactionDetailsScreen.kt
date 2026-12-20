@@ -45,7 +45,6 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.smartfin_app.core.utils.CurrencyUtils
-import com.example.smartfin_app.core.utils.DateTimeUtils
 import com.example.smartfin_app.domain.model.DefaultCategories
 import com.example.smartfin_app.domain.model.Transaction
 import com.example.smartfin_app.domain.model.TransactionType
@@ -65,7 +64,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-private val detailDateFormatter = DateTimeFormatter.ofPattern(DateTimeUtils.DISPLAY_DATE_PATTERN, Locale.ENGLISH)
+private val detailDateFormatter = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH)
 
 @Composable
 fun TransactionDetailsScreen(
@@ -221,8 +220,8 @@ fun TransactionDetailsContent(
                         title = "Transaction not found",
                         message = uiState.errorMessage
                             ?: "This transaction may have been deleted or belongs to another account.",
-                        retryLabel = "Go Back",
-                        onRetryClick = onBack
+                        actionLabel = "Go Back",
+                        onActionClick = onBack
                     )
                 }
             }
@@ -257,7 +256,7 @@ fun TransactionDetailsContent(
                         Icon(
                             imageVector = categoryStyle.icon,
                             contentDescription = item.category.name,
-                            tint = categoryStyle.tintColor,
+                            tint = categoryStyle.tint,
                             modifier = Modifier.size(30.dp)
                         )
                     }
@@ -303,7 +302,7 @@ fun TransactionDetailsContent(
 
                     if (uiState.errorMessage != null) {
                         Surface(
-                            shape = SmartFinShapeTokens.TextField,
+                            shape = SmartFinShapeTokens.Input,
                             color = extendedColors.expenseContainer,
                             border = BorderStroke(1.dp, extendedColors.expense.copy(alpha = 0.3f)),
                             modifier = Modifier.fillMaxWidth()

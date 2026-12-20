@@ -92,6 +92,7 @@ class TransactionDetailsViewModelTest {
         authRepository.setCurrentUser(userA)
         advanceUntilIdle()
         viewModel.requestDelete()
+        advanceUntilIdle()
         assertTrue(viewModel.uiState.value.showDeleteDialog)
 
         viewModel.confirmDelete()

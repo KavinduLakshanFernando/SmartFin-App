@@ -61,4 +61,11 @@ object DefaultCategories {
         TransactionType.INCOME -> incomeCategories.last()
         TransactionType.EXPENSE -> expenseCategories.last()
     }
+
+    fun findById(id: String): Category? = all.find { it.id == id }
+
+    fun byType(type: TransactionType): List<Category> = when (type) {
+        TransactionType.INCOME -> incomeCategories
+        TransactionType.EXPENSE -> expenseCategories
+    }
 }

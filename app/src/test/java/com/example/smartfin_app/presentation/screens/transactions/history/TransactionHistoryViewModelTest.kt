@@ -43,7 +43,7 @@ class TransactionHistoryViewModelTest {
                 categoryRepository,
                 transactionRepository
             ),
-            getCategoriesUseCase = GetCategoriesUseCase(authRepository, categoryRepository),
+            getCategoriesUseCase = GetCategoriesUseCase(categoryRepository),
             observeAuthStateUseCase = ObserveAuthStateUseCase(authRepository)
         )
     }

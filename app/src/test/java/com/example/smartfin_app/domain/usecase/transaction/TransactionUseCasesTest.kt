@@ -27,7 +27,7 @@ class TransactionUseCasesTest {
     private val getByIdUseCase = GetTransactionByIdUseCase(authRepository, categoryRepository, transactionRepository)
     private val observeTransactionsUseCase = ObserveTransactionsUseCase(authRepository, categoryRepository, transactionRepository)
     private val observeSummaryUseCase = ObserveFinancialSummaryUseCase(authRepository, transactionRepository)
-    private val observeCategoryExpensesUseCase = ObserveCategoryExpensesUseCase(authRepository, categoryRepository, transactionRepository)
+    private val observeCategoryExpensesUseCase = ObserveCategoryExpensesUseCase(authRepository, transactionRepository)
     private val observeRecentUseCase = ObserveRecentTransactionsUseCase(authRepository, categoryRepository, transactionRepository)
 
     private val userA = AuthUser("user-a", "a@smartfin.lk", "User A", isEmailVerified = true)

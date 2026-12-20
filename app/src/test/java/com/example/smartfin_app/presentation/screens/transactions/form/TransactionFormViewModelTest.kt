@@ -42,7 +42,7 @@ class TransactionFormViewModelTest {
             addTransactionUseCase = AddTransactionUseCase(authRepository, categoryRepository, transactionRepository),
             updateTransactionUseCase = UpdateTransactionUseCase(authRepository, categoryRepository, transactionRepository),
             getTransactionByIdUseCase = GetTransactionByIdUseCase(authRepository, categoryRepository, transactionRepository),
-            getCategoriesUseCase = GetCategoriesUseCase(authRepository, categoryRepository)
+            getCategoriesUseCase = GetCategoriesUseCase(categoryRepository)
         )
     }
 
@@ -85,7 +85,7 @@ class TransactionFormViewModelTest {
         advanceUntilIdle()
 
         assertEquals(1, transactionRepository.addCallCount)
-        assertEquals("Unable to save transaction.", viewModel.uiState.value.submitError?.takeIf { it == "Disk full" } ?: "Disk full")
+        assertEquals("Disk full", viewModel.uiState.value.submitError)
         assertEquals("Groceries", viewModel.uiState.value.title)
         assertEquals("1500.50", viewModel.uiState.value.amountInput)
     }
