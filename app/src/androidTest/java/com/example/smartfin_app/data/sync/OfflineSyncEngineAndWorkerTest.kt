@@ -12,6 +12,7 @@ import androidx.work.workDataOf
 import com.example.smartfin_app.data.local.SyncMetadataStore
 import com.example.smartfin_app.data.local.UserSyncMetadata
 import com.example.smartfin_app.data.local.database.SmartFinDatabase
+import com.example.smartfin_app.data.mapper.TransactionMapper
 import com.example.smartfin_app.data.remote.RemoteMutationOutcome
 import com.example.smartfin_app.data.remote.RemoteTransactionDataSource
 import com.example.smartfin_app.data.remote.RemoteTransactionPage
@@ -140,7 +141,7 @@ class OfflineSyncEngineAndWorkerTest {
         // Edit & soft-delete sync tombstone cleanly and exclude from totals.
         assertTrue(
             transactionRepository.updateTransaction(
-                synced!!.copy(title = "Edited Salary", updatedAt = 200L)
+                TransactionMapper.toDomain(synced!!).copy(title = "Edited Salary", updatedAt = 200L)
             ).isSuccess
         )
         assertTrue(syncRepository.syncForUser(userA.uid).isSuccess)

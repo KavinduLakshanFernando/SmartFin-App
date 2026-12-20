@@ -174,11 +174,13 @@ class AuthSessionViewModel @Inject constructor(
         val previousUid = activeSyncedUserId
         when (nextState) {
             is AuthSessionState.AuthenticatedVerified -> {
-                if (previousUid != null && previousUid != nextState.user.uid) {
-                    manageUserSyncSessionUseCase.onSessionCleared(previousUid)
+                if (previousUid != nextState.user.uid) {
+                    if (previousUid != null) {
+                        manageUserSyncSessionUseCase.onSessionCleared(previousUid)
+                    }
+                    activeSyncedUserId = nextState.user.uid
+                    manageUserSyncSessionUseCase.onVerifiedSessionActive(nextState.user.uid)
                 }
-                activeSyncedUserId = nextState.user.uid
-                manageUserSyncSessionUseCase.onVerifiedSessionActive(nextState.user.uid)
             }
 
             is AuthSessionState.RecoverableError -> {

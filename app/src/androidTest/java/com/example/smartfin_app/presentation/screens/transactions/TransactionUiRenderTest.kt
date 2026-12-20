@@ -14,9 +14,15 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.example.smartfin_app.domain.model.CategoryExpenseSummary
 import com.example.smartfin_app.domain.model.DefaultCategories
 import com.example.smartfin_app.domain.model.FinancialSummary
+import com.example.smartfin_app.domain.model.RemoteTransaction
+import com.example.smartfin_app.domain.model.SyncOverallStatus
+import com.example.smartfin_app.domain.model.SyncOverviewState
+import com.example.smartfin_app.domain.model.SyncStatus
 import com.example.smartfin_app.domain.model.Transaction
+import com.example.smartfin_app.domain.model.TransactionConflict
 import com.example.smartfin_app.domain.model.TransactionType
 import com.example.smartfin_app.domain.model.TransactionWithCategory
+import com.example.smartfin_app.presentation.components.SyncDetailsBottomSheet
 import com.example.smartfin_app.presentation.screens.dashboard.DashboardScreen
 import com.example.smartfin_app.presentation.screens.dashboard.DashboardUiState
 import com.example.smartfin_app.presentation.screens.transactions.details.TransactionDetailsContent
@@ -244,12 +250,142 @@ class TransactionUiRenderTest {
         composeRule.onNodeWithText("Delete transaction?").assertIsDisplayed()
     }
 
+    @Test
+    fun offlineBannerSyncStatusAndConflictResolutionSheet_renderLightAndDark() {
+        val conflict = TransactionConflict(
+            transactionId = sampleItems[1].transaction.id,
+            userId = "ui-test",
+            localTransaction = sampleItems[1].transaction.copy(syncStatus = SyncStatus.CONFLICT),
+            remoteTransaction = RemoteTransaction(
+                id = sampleItems[1].transaction.id,
+                userId = "ui-test",
+                type = TransactionType.EXPENSE,
+                amountMinor = 3_100_00L,
+                categoryId = foodCategory.id,
+                title = "Dinner (Cloud Edit)",
+                description = "Updated on another phone",
+                paymentMethod = "Card",
+                transactionDate = today,
+                createdAt = 1L,
+                updatedAt = 500L,
+                revision = 2L,
+                serverUpdatedAt = 500L,
+                isDeleted = false,
+                deletedAt = null,
+                lastMutationId = "remote-op"
+            ),
+            detectedAt = 600L
+        )
+        val syncState = SyncOverviewState(
+            status = SyncOverallStatus.CONFLICT,
+            isFirebaseConfigured = true,
+            isOnline = false,
+            lastSyncedAt = 1_766_230_000_000L,
+            pendingCount = 2,
+            failedCount = 0,
+            conflictCount = 1,
+            conflicts = listOf(conflict)
+        )
+
+        composeRule.setContent {
+            SmartFinTheme(darkTheme = false) {
+                DashboardScreen(
+                    uiState = DashboardUiState(
+                        greetingPrefix = "Good Evening,",
+                        selectedMonth = YearMonth.of(2026, 12),
+                        selectedMonthLabel = "Dec 2026",
+                        userDisplayName = "Kavindu",
+                        userEmail = "kavindu@smartfin.lk",
+                        syncState = syncState,
+                        showSyncDetailsSheet = false
+                    ),
+                    onAction = {},
+                    onOpenTransactions = {},
+                    onOpenProfile = {}
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("You are offline. Changes will sync when you reconnect.").assertIsDisplayed()
+        composeRule.onNodeWithText("1 sync conflict(s) need review").assertIsDisplayed()
+        saveScreenshot("phase06_offline_dashboard_light.png")
+    }
+
+    @Test
+    fun syncDetailsBottomSheet_rendersConflictAndActionsInDarkMode() {
+        val conflict = TransactionConflict(
+            transactionId = sampleItems[1].transaction.id,
+            userId = "ui-test",
+            localTransaction = sampleItems[1].transaction.copy(syncStatus = SyncStatus.CONFLICT),
+            remoteTransaction = RemoteTransaction(
+                id = sampleItems[1].transaction.id,
+                userId = "ui-test",
+                type = TransactionType.EXPENSE,
+                amountMinor = 3_100_00L,
+                categoryId = foodCategory.id,
+                title = "Dinner (Cloud Edit)",
+                description = "Updated on another phone",
+                paymentMethod = "Card",
+                transactionDate = today,
+                createdAt = 1L,
+                updatedAt = 500L,
+                revision = 2L,
+                serverUpdatedAt = 500L,
+                isDeleted = false,
+                deletedAt = null,
+                lastMutationId = "remote-op"
+            ),
+            detectedAt = 600L
+        )
+        val syncState = SyncOverviewState(
+            status = SyncOverallStatus.CONFLICT,
+            isFirebaseConfigured = true,
+            isOnline = true,
+            lastSyncedAt = 1_766_230_000_000L,
+            pendingCount = 1,
+            failedCount = 0,
+            conflictCount = 1,
+            conflicts = listOf(conflict)
+        )
+
+        composeRule.setContent {
+            SmartFinTheme(darkTheme = true) {
+                SyncDetailsBottomSheet(
+                    syncState = syncState,
+                    onDismiss = {},
+                    onSyncNow = {},
+                    onResolveConflict = { _, _ -> }
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Cloud Synchronization").assertIsDisplayed()
+        composeRule.onNodeWithText("Sync Now").assertIsDisplayed()
+        composeRule.onNodeWithText("Use cloud").assertIsDisplayed()
+        composeRule.onNodeWithText("Keep local").assertIsDisplayed()
+        saveDialogOrLastRootScreenshot("phase06_sync_sheet_dark.png")
+    }
+
     private fun saveScreenshot(fileName: String) {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val dir = context.externalCacheDir ?: context.cacheDir
         dir?.mkdirs()
         val outFile = File(dir ?: return, fileName)
         val bitmap = composeRule.onAllNodes(isRoot()).onFirst().captureToImage().asAndroidBitmap()
+        FileOutputStream(outFile).use { stream ->
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
+        }
+    }
+
+    private fun saveDialogOrLastRootScreenshot(fileName: String) {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val dir = context.externalCacheDir ?: context.cacheDir
+        dir?.mkdirs()
+        val outFile = File(dir ?: return, fileName)
+        val roots = composeRule.onAllNodes(isRoot())
+        val count = roots.fetchSemanticsNodes().size
+        val targetNode = if (count > 1) roots[count - 1] else roots.onFirst()
+        val bitmap = targetNode.captureToImage().asAndroidBitmap()
         FileOutputStream(outFile).use { stream ->
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
         }
