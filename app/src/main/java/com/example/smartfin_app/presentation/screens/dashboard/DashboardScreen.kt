@@ -70,6 +70,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.smartfin_app.core.utils.CurrencyUtils
 import com.example.smartfin_app.domain.model.CategoryExpenseSummary
 import com.example.smartfin_app.presentation.components.CategoryIconMapper
+import com.example.smartfin_app.presentation.components.DashboardSyncStatusBar
+import com.example.smartfin_app.presentation.components.OfflineSyncBanner
 import com.example.smartfin_app.presentation.components.SmartFinAiInsightCard
 import com.example.smartfin_app.presentation.components.SmartFinBalanceCard
 import com.example.smartfin_app.presentation.components.SmartFinBottomNavTab
@@ -82,6 +84,7 @@ import com.example.smartfin_app.presentation.components.SmartFinSavingsGoalCard
 import com.example.smartfin_app.presentation.components.SmartFinScreenContainer
 import com.example.smartfin_app.presentation.components.SmartFinSummaryTile
 import com.example.smartfin_app.presentation.components.SmartFinTransactionCard
+import com.example.smartfin_app.presentation.components.SyncDetailsBottomSheet
 import com.example.smartfin_app.presentation.components.TransactionListItem
 import com.example.smartfin_app.presentation.theme.OnPrimaryWhite
 import com.example.smartfin_app.presentation.theme.PrimaryBlueDark
@@ -173,6 +176,17 @@ fun DashboardScreen(
         )
     }
 
+    if (uiState.showSyncDetailsSheet) {
+        SyncDetailsBottomSheet(
+            syncState = uiState.syncState,
+            onDismiss = { onAction(DashboardAction.DismissSyncDetails) },
+            onSyncNow = { onAction(DashboardAction.SyncNow) },
+            onResolveConflict = { txId, resolution ->
+                onAction(DashboardAction.ResolveConflict(txId, resolution))
+            }
+        )
+    }
+
     SmartFinScreenContainer(
         modifier = modifier,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -217,21 +231,37 @@ fun DashboardScreen(
                 ),
             verticalArrangement = Arrangement.spacedBy(SmartFinDimens.spacingMd)
         ) {
+            if (preview == null) {
+                if (uiState.syncState.isFirebaseConfigured && !uiState.syncState.isOnline) {
+                    OfflineSyncBanner(
+                        onRetryClick = { onAction(DashboardAction.SyncNow) },
+                        isRetryEnabled = !uiState.syncState.isManualSyncInProgress
+                    )
+                }
+                DashboardSyncStatusBar(
+                    syncState = uiState.syncState,
+                    onClick = { onAction(DashboardAction.OpenSyncDetails) }
+                )
+            }
+
             val summary = uiState.financialSummary
             val realBalanceText = if (summary.totalBalanceMinor < 0L) {
                 CurrencyUtils.formatSignedMinorLkr(-summary.totalBalanceMinor, isIncome = false)
             } else {
                 CurrencyUtils.formatMinorLkr(summary.totalBalanceMinor)
             }
-            val realBalanceMeta = if (summary.totalIncomeMinor == 0L && summary.totalExpenseMinor == 0L) {
-                "No transactions recorded through ${uiState.selectedMonthLabel}"
-            } else {
-                "Income ${CurrencyUtils.formatMinorLkr(summary.totalIncomeMinor)} · Expenses ${CurrencyUtils.formatMinorLkr(summary.totalExpenseMinor)}"
+            val realBalanceMeta = when {
+                summary.totalIncomeMinor == 0L && summary.totalExpenseMinor == 0L -> "No entries yet"
+                summary.totalIncomeMinor > 0L -> {
+                    val retainedPct = (((summary.totalIncomeMinor - summary.totalExpenseMinor).coerceAtLeast(0L) * 100L) / summary.totalIncomeMinor).toInt()
+                    "$retainedPct% net retained"
+                }
+                else -> "Cumulative total"
             }
 
             SmartFinBalanceCard(
                 balanceText = preview?.balanceAmount ?: realBalanceText,
-                chipText = preview?.balanceChip ?: "Accumulated through ${uiState.selectedMonthLabel}",
+                chipText = preview?.balanceChip ?: "Through ${uiState.selectedMonthLabel}",
                 metaText = preview?.balanceMeta ?: realBalanceMeta,
                 isBalanceVisible = uiState.isBalanceVisible,
                 onToggleVisibility = { onAction(DashboardAction.ToggleBalanceVisibility) }

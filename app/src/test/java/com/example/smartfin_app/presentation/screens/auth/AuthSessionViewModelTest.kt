@@ -5,8 +5,10 @@ import com.example.smartfin_app.domain.model.AuthUser
 import com.example.smartfin_app.domain.usecase.auth.CheckEmailVerificationUseCase
 import com.example.smartfin_app.domain.usecase.auth.LogoutUseCase
 import com.example.smartfin_app.domain.usecase.auth.ObserveAuthStateUseCase
+import com.example.smartfin_app.domain.usecase.sync.ManageUserSyncSessionUseCase
 import com.example.smartfin_app.testutil.FakeAuthRepository
 import com.example.smartfin_app.testutil.FakeOnboardingRepository
+import com.example.smartfin_app.testutil.FakeSyncScheduler
 import com.example.smartfin_app.testutil.MainDispatcherRule
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -25,13 +27,15 @@ class AuthSessionViewModelTest {
 
     private val repository = FakeAuthRepository()
     private val onboardingRepository = FakeOnboardingRepository(initialCompleted = false)
+    private val syncScheduler = FakeSyncScheduler()
 
     private fun createViewModel(): AuthSessionViewModel {
         return AuthSessionViewModel(
             observeAuthStateUseCase = ObserveAuthStateUseCase(repository),
             checkEmailVerificationUseCase = CheckEmailVerificationUseCase(repository),
             logoutUseCase = LogoutUseCase(repository),
-            onboardingRepository = onboardingRepository
+            onboardingRepository = onboardingRepository,
+            manageUserSyncSessionUseCase = ManageUserSyncSessionUseCase(syncScheduler)
         )
     }
 
@@ -55,6 +59,7 @@ class AuthSessionViewModelTest {
         advanceUntilIdle()
 
         assertEquals(AuthSessionState.AuthenticatedVerified(verified), viewModel.sessionState.value)
+        assertEquals(listOf("u1"), syncScheduler.scheduledUserIds)
     }
 
     @Test
@@ -92,6 +97,7 @@ class AuthSessionViewModelTest {
         advanceUntilIdle()
 
         assertEquals(AuthSessionState.AuthenticatedVerified(verified), viewModel.sessionState.value)
+        assertEquals(listOf("u1"), syncScheduler.scheduledUserIds)
     }
 
     @Test
@@ -108,6 +114,7 @@ class AuthSessionViewModelTest {
 
         assertEquals(1, repository.logoutCallCount)
         assertEquals(AuthSessionState.Unauthenticated, viewModel.sessionState.value)
+        assertEquals(listOf("u1"), syncScheduler.cancelledUserIds)
     }
 
     @Test

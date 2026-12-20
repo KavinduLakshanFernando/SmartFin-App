@@ -2,15 +2,20 @@ package com.example.smartfin_app.presentation.screens.dashboard
 
 import com.example.smartfin_app.di.WelcomeMessageProvider
 import com.example.smartfin_app.domain.model.AuthUser
+import com.example.smartfin_app.domain.model.ConflictResolution
 import com.example.smartfin_app.domain.model.Transaction
 import com.example.smartfin_app.domain.model.TransactionType
 import com.example.smartfin_app.domain.usecase.auth.LogoutUseCase
 import com.example.smartfin_app.domain.usecase.auth.ObserveAuthStateUseCase
+import com.example.smartfin_app.domain.usecase.sync.ObserveSyncOverviewUseCase
+import com.example.smartfin_app.domain.usecase.sync.ResolveTransactionConflictUseCase
+import com.example.smartfin_app.domain.usecase.sync.TriggerManualSyncUseCase
 import com.example.smartfin_app.domain.usecase.transaction.ObserveCategoryExpensesUseCase
 import com.example.smartfin_app.domain.usecase.transaction.ObserveFinancialSummaryUseCase
 import com.example.smartfin_app.domain.usecase.transaction.ObserveRecentTransactionsUseCase
 import com.example.smartfin_app.testutil.FakeAuthRepository
 import com.example.smartfin_app.testutil.FakeCategoryRepository
+import com.example.smartfin_app.testutil.FakeSyncRepository
 import com.example.smartfin_app.testutil.FakeTransactionRepository
 import com.example.smartfin_app.testutil.MainDispatcherRule
 import java.time.LocalDate
@@ -35,6 +40,7 @@ class DashboardViewModelTest {
     private val fakeAuthRepository = FakeAuthRepository()
     private val fakeCategoryRepository = FakeCategoryRepository()
     private val fakeTransactionRepository = FakeTransactionRepository()
+    private val fakeSyncRepository = FakeSyncRepository()
 
     private fun createViewModel(): DashboardViewModel {
         return DashboardViewModel(
@@ -53,6 +59,18 @@ class DashboardViewModelTest {
                 fakeAuthRepository,
                 fakeCategoryRepository,
                 fakeTransactionRepository
+            ),
+            observeSyncOverviewUseCase = ObserveSyncOverviewUseCase(
+                fakeAuthRepository,
+                fakeSyncRepository
+            ),
+            triggerManualSyncUseCase = TriggerManualSyncUseCase(
+                fakeAuthRepository,
+                fakeSyncRepository
+            ),
+            resolveTransactionConflictUseCase = ResolveTransactionConflictUseCase(
+                fakeAuthRepository,
+                fakeSyncRepository
             )
         )
     }
@@ -213,5 +231,25 @@ class DashboardViewModelTest {
         advanceUntilIdle()
         assertEquals(0L, viewModel.uiState.value.financialSummary.totalBalanceMinor)
         assertTrue(viewModel.uiState.value.recentTransactions.isEmpty())
+    }
+
+    @Test
+    fun syncNowAndResolveConflict_delegateToVerifiedSyncUseCases() = runTest {
+        val verified = AuthUser("u1", "u1@smartfin.lk", "User One", isEmailVerified = true)
+        fakeAuthRepository.setCurrentUser(verified)
+        val viewModel = createViewModel()
+
+        viewModel.onAction(DashboardAction.OpenSyncDetails)
+        assertTrue(viewModel.uiState.value.showSyncDetailsSheet)
+
+        viewModel.onAction(DashboardAction.SyncNow)
+        viewModel.onAction(DashboardAction.ResolveConflict("tx-99", ConflictResolution.KEEP_LOCAL))
+        advanceUntilIdle()
+
+        assertEquals(listOf("u1"), fakeSyncRepository.syncedUserIds)
+        assertEquals(listOf("tx-99" to ConflictResolution.KEEP_LOCAL), fakeSyncRepository.resolvedConflicts)
+
+        viewModel.onAction(DashboardAction.DismissSyncDetails)
+        assertFalse(viewModel.uiState.value.showSyncDetailsSheet)
     }
 }

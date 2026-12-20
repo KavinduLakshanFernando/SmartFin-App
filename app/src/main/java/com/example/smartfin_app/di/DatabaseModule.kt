@@ -3,8 +3,11 @@ package com.example.smartfin_app.di
 import android.content.Context
 import androidx.room.Room
 import com.example.smartfin_app.data.local.dao.CategoryDao
+import com.example.smartfin_app.data.local.dao.OutboxDao
+import com.example.smartfin_app.data.local.dao.TransactionConflictDao
 import com.example.smartfin_app.data.local.dao.TransactionDao
 import com.example.smartfin_app.data.local.database.SmartFinDatabase
+import com.example.smartfin_app.data.local.database.SmartFinMigrations
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -25,7 +28,9 @@ object DatabaseModule {
             context,
             SmartFinDatabase::class.java,
             SmartFinDatabase.DATABASE_NAME
-        ).build()
+        )
+            .addMigrations(SmartFinMigrations.MIGRATION_1_2)
+            .build()
     }
 
     @Provides
@@ -36,5 +41,15 @@ object DatabaseModule {
     @Provides
     fun provideCategoryDao(database: SmartFinDatabase): CategoryDao {
         return database.categoryDao()
+    }
+
+    @Provides
+    fun provideOutboxDao(database: SmartFinDatabase): OutboxDao {
+        return database.outboxDao()
+    }
+
+    @Provides
+    fun provideTransactionConflictDao(database: SmartFinDatabase): TransactionConflictDao {
+        return database.transactionConflictDao()
     }
 }

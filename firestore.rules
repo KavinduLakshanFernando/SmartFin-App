@@ -1,0 +1,161 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Deny-by-default rule for all collections and documents.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.uid == userId;
+    }
+
+    function isValidString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptionalString(val, maxLen) {
+      return val == null || (val is string && val.size() <= maxLen);
+    }
+
+    function isValidTransaction(data, userId, transactionId) {
+      return data.keys().hasAll([
+          'id',
+          'userId',
+          'type',
+          'amountMinor',
+          'categoryId',
+          'title',
+          'description',
+          'paymentMethod',
+          'transactionDate',
+          'createdAt',
+          'updatedAt',
+          'revision',
+          'serverUpdatedAt',
+          'isDeleted',
+          'deletedAt',
+          'lastMutationId'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'userId',
+          'type',
+          'amountMinor',
+          'categoryId',
+          'title',
+          'description',
+          'paymentMethod',
+          'transactionDate',
+          'createdAt',
+          'updatedAt',
+          'revision',
+          'serverUpdatedAt',
+          'isDeleted',
+          'deletedAt',
+          'lastMutationId'
+        ])
+        && data.id == transactionId
+        && data.userId == userId
+        && data.type in ['INCOME', 'EXPENSE']
+        && data.amountMinor is int
+        && data.amountMinor > 0
+        && data.amountMinor <= 99999999999
+        && isValidString(data.categoryId, 1, 64)
+        && isValidString(data.title, 1, 80)
+        && isOptionalString(data.description, 240)
+        && isOptionalString(data.paymentMethod, 40)
+        && data.transactionDate is string
+        && data.transactionDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.createdAt is int
+        && data.createdAt > 0
+        && data.updatedAt is int
+        && data.updatedAt >= data.createdAt
+        && data.revision is int
+        && data.revision >= 1
+        && data.serverUpdatedAt == request.time
+        && data.isDeleted is bool
+        && (
+          (data.isDeleted == false && data.deletedAt == null)
+          || (data.isDeleted == true && data.deletedAt is int && data.deletedAt > 0)
+        )
+        && isValidString(data.lastMutationId, 1, 128);
+    }
+
+    function isValidSyncReceipt(data, userId, operationId) {
+      return data.keys().hasAll([
+          'operationId',
+          'userId',
+          'transactionId',
+          'operationType',
+          'resultingRevision',
+          'serverTime'
+        ])
+        && data.keys().hasOnly([
+          'operationId',
+          'userId',
+          'transactionId',
+          'operationType',
+          'resultingRevision',
+          'serverTime'
+        ])
+        && data.operationId == operationId
+        && data.userId == userId
+        && isValidString(data.transactionId, 1, 128)
+        && data.operationType in ['UPSERT', 'DELETE']
+        && data.resultingRevision is int
+        && data.resultingRevision >= 1
+        && data.serverTime == request.time;
+    }
+
+    match /users/{userId} {
+      allow read: if isVerifiedOwner(userId);
+      allow create, update: if isVerifiedOwner(userId)
+        && request.resource.data.keys().hasAll(['uid', 'lastSyncedAt'])
+        && request.resource.data.keys().hasOnly(['uid', 'lastSyncedAt'])
+        && request.resource.data.uid == userId
+        && request.resource.data.lastSyncedAt == request.time;
+      allow delete: if false;
+
+      match /transactions/{transactionId} {
+        allow read: if isVerifiedOwner(userId)
+          && resource.data.userId == userId;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidTransaction(request.resource.data, userId, transactionId)
+          && request.resource.data.revision == 1;
+
+        allow update: if isVerifiedOwner(userId)
+          && resource.data.userId == userId
+          && isValidTransaction(request.resource.data, userId, transactionId)
+          && request.resource.data.id == resource.data.id
+          && request.resource.data.userId == resource.data.userId
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.revision == resource.data.revision + 1
+          && (resource.data.isDeleted == false || request.resource.data.isDeleted == true);
+
+        // Enforce soft-delete tombstones instead of physical deletion.
+        allow delete: if false;
+      }
+
+      match /syncOperations/{operationId} {
+        allow read: if isVerifiedOwner(userId)
+          && resource.data.userId == userId;
+
+        allow create: if isVerifiedOwner(userId)
+          && isValidSyncReceipt(request.resource.data, userId, operationId);
+
+        // Sync operation receipts are immutable audit records for idempotent retries.
+        allow update, delete: if false;
+      }
+    }
+  }
+}

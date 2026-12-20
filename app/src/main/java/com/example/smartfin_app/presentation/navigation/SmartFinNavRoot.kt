@@ -74,6 +74,7 @@ fun SmartFinNavRoot(
                 SplashRoute(
                     sessionState = sessionState,
                     onRetrySessionCheck = sessionViewModel::retrySessionRestore,
+                    onContinueOffline = sessionViewModel::continueOfflineWithRestoredSession,
                     onSignOut = sessionViewModel::signOut
                 )
             }

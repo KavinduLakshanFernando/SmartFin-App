@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import com.example.smartfin_app.data.local.entity.TransactionEntity
+import com.example.smartfin_app.domain.model.SyncStatus
 import com.example.smartfin_app.domain.model.TransactionType
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
@@ -22,6 +23,7 @@ interface TransactionDao {
         """
         SELECT * FROM transactions
         WHERE userId = :userId
+          AND isDeleted = 0
           AND (:type IS NULL OR type = :type)
           AND (:categoryId IS NULL OR categoryId = :categoryId)
           AND (:startDate IS NULL OR transactionDate >= :startDate)
@@ -43,16 +45,19 @@ interface TransactionDao {
         escapedSearchQuery: String
     ): Flow<List<TransactionEntity>>
 
-    @Query("SELECT * FROM transactions WHERE id = :id AND userId = :userId LIMIT 1")
+    @Query("SELECT * FROM transactions WHERE id = :id AND userId = :userId AND isDeleted = 0 LIMIT 1")
     fun observeByIdForUser(userId: String, id: String): Flow<TransactionEntity?>
 
-    @Query("SELECT * FROM transactions WHERE id = :id AND userId = :userId LIMIT 1")
+    @Query("SELECT * FROM transactions WHERE id = :id AND userId = :userId AND isDeleted = 0 LIMIT 1")
     suspend fun getByIdForUser(userId: String, id: String): TransactionEntity?
+
+    @Query("SELECT * FROM transactions WHERE id = :id AND userId = :userId LIMIT 1")
+    suspend fun getByIdIncludingDeletedForUser(userId: String, id: String): TransactionEntity?
 
     @Query(
         """
         SELECT * FROM transactions
-        WHERE userId = :userId
+        WHERE userId = :userId AND isDeleted = 0
         ORDER BY transactionDate DESC, createdAt DESC
         LIMIT :limit
         """
@@ -63,6 +68,7 @@ interface TransactionDao {
         """
         SELECT COALESCE(SUM(amountMinor), 0) FROM transactions
         WHERE userId = :userId
+          AND isDeleted = 0
           AND type = :type
           AND transactionDate <= :endDate
         """
@@ -77,6 +83,7 @@ interface TransactionDao {
         """
         SELECT COALESCE(SUM(amountMinor), 0) FROM transactions
         WHERE userId = :userId
+          AND isDeleted = 0
           AND type = :type
           AND transactionDate BETWEEN :startDate AND :endDate
         """
@@ -93,6 +100,7 @@ interface TransactionDao {
         SELECT categoryId, COALESCE(SUM(amountMinor), 0) AS totalMinor, COUNT(*) AS transactionCount
         FROM transactions
         WHERE userId = :userId
+          AND isDeleted = 0
           AND type = :type
           AND transactionDate BETWEEN :startDate AND :endDate
         GROUP BY categoryId
@@ -109,6 +117,9 @@ interface TransactionDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insert(entity: TransactionEntity)
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: TransactionEntity)
+
     @Query(
         """
         UPDATE transactions
@@ -119,8 +130,10 @@ interface TransactionDao {
             description = :description,
             paymentMethod = :paymentMethod,
             transactionDate = :transactionDate,
-            updatedAt = :updatedAt
-        WHERE id = :id AND userId = :userId
+            updatedAt = :updatedAt,
+            localVersion = :localVersion,
+            syncStatus = :syncStatus
+        WHERE id = :id AND userId = :userId AND isDeleted = 0
         """
     )
     suspend fun updateForUser(
@@ -133,8 +146,62 @@ interface TransactionDao {
         description: String?,
         paymentMethod: String?,
         transactionDate: LocalDate,
-        updatedAt: Long
+        updatedAt: Long,
+        localVersion: Long,
+        syncStatus: SyncStatus
     ): Int
+
+    @Query(
+        """
+        UPDATE transactions
+        SET isDeleted = 1,
+            deletedAt = :deletedAt,
+            updatedAt = :deletedAt,
+            localVersion = :localVersion,
+            syncStatus = :syncStatus
+        WHERE id = :id AND userId = :userId AND isDeleted = 0
+        """
+    )
+    suspend fun softDeleteForUser(
+        userId: String,
+        id: String,
+        deletedAt: Long,
+        localVersion: Long,
+        syncStatus: SyncStatus
+    ): Int
+
+    @Query(
+        """
+        UPDATE transactions
+        SET syncStatus = :syncStatus,
+            remoteRevision = :remoteRevision,
+            lastSyncedAt = :lastSyncedAt
+        WHERE id = :id AND userId = :userId
+        """
+    )
+    suspend fun updateSyncMetadataForUser(
+        userId: String,
+        id: String,
+        syncStatus: SyncStatus,
+        remoteRevision: Long,
+        lastSyncedAt: Long?
+    ): Int
+
+    @Query(
+        """
+        UPDATE transactions
+        SET syncStatus = :syncStatus
+        WHERE id = :id AND userId = :userId
+        """
+    )
+    suspend fun updateSyncStatusForUser(
+        userId: String,
+        id: String,
+        syncStatus: SyncStatus
+    ): Int
+
+    @Query("SELECT COUNT(*) FROM transactions WHERE userId = :userId AND syncStatus = :status")
+    fun observeCountBySyncStatus(userId: String, status: SyncStatus): Flow<Int>
 
     @Query("DELETE FROM transactions WHERE id = :id AND userId = :userId")
     suspend fun deleteForUser(userId: String, id: String): Int

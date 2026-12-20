@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.smartfin_app.data.local.dao.CategoryDao
+import com.example.smartfin_app.data.local.dao.OutboxDao
 import com.example.smartfin_app.data.local.dao.TransactionDao
 import com.example.smartfin_app.data.local.database.SmartFinDatabase
 import com.example.smartfin_app.data.local.entity.TransactionEntity
@@ -12,8 +13,11 @@ import com.example.smartfin_app.data.mapper.CategoryMapper
 import com.example.smartfin_app.data.repository.CategoryRepositoryImpl
 import com.example.smartfin_app.data.repository.TransactionRepositoryImpl
 import com.example.smartfin_app.domain.model.DefaultCategories
+import com.example.smartfin_app.domain.model.SyncStatus
+import com.example.smartfin_app.domain.model.Transaction
 import com.example.smartfin_app.domain.model.TransactionFilter
 import com.example.smartfin_app.domain.model.TransactionType
+import com.example.smartfin_app.domain.repository.SyncScheduler
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlinx.coroutines.flow.first
@@ -33,8 +37,10 @@ class SmartFinDatabaseTest {
     private lateinit var database: SmartFinDatabase
     private lateinit var categoryDao: CategoryDao
     private lateinit var transactionDao: TransactionDao
+    private lateinit var outboxDao: OutboxDao
     private lateinit var categoryRepository: CategoryRepositoryImpl
     private lateinit var transactionRepository: TransactionRepositoryImpl
+    private val scheduledUsers = mutableListOf<String>()
 
     @Before
     fun setUp() {
@@ -44,8 +50,21 @@ class SmartFinDatabaseTest {
             .build()
         categoryDao = database.categoryDao()
         transactionDao = database.transactionDao()
+        outboxDao = database.outboxDao()
         categoryRepository = CategoryRepositoryImpl(categoryDao)
-        transactionRepository = TransactionRepositoryImpl(transactionDao, categoryDao)
+        transactionRepository = TransactionRepositoryImpl(
+            database = database,
+            transactionDao = transactionDao,
+            categoryDao = categoryDao,
+            outboxDao = outboxDao,
+            syncScheduler = object : SyncScheduler {
+                override fun scheduleUserSync(userId: String) {
+                    scheduledUsers += userId
+                }
+
+                override fun cancelUserSync(userId: String) = Unit
+            }
+        )
     }
 
     @After
@@ -178,7 +197,9 @@ class SmartFinDatabaseTest {
             description = "Updated note",
             paymentMethod = "Card",
             transactionDate = LocalDate.of(2026, 12, 15),
-            updatedAt = 999L
+            updatedAt = 999L,
+            localVersion = 2L,
+            syncStatus = SyncStatus.PENDING
         )
         assertEquals(1, updateCount)
         val reloaded = transactionDao.getByIdForUser("user-a", "tx-dec-food")
@@ -241,5 +262,38 @@ class SmartFinDatabaseTest {
 
         // User B record stays intact
         assertNotNull(transactionRepository.getTransactionById("user-b", "tx-b-only"))
+    }
+
+    @Test
+    fun atomicCreateUpdateAndSoftDelete_maintainOutboxAndExcludeTombstonesFromTotals() = runTest {
+        val tx = Transaction(
+            id = "tx-atomic",
+            userId = "user-a",
+            type = TransactionType.EXPENSE,
+            amountMinor = 3_000_00L,
+            categoryId = "exp_food",
+            title = "Lunch",
+            description = null,
+            paymentMethod = "Cash",
+            transactionDate = LocalDate.of(2026, 12, 20),
+            createdAt = 10L,
+            updatedAt = 10L
+        )
+        assertTrue(transactionRepository.addTransaction(tx).isSuccess)
+        assertEquals(1, outboxDao.countForUser("user-a"))
+
+        assertTrue(transactionRepository.updateTransaction(tx.copy(amountMinor = 4_500_00L, updatedAt = 20L)).isSuccess)
+        val updatedEntity = transactionDao.getByIdForUser("user-a", "tx-atomic")
+        assertEquals(2L, updatedEntity?.localVersion)
+        assertEquals(1, outboxDao.countForUser("user-a"))
+
+        assertTrue(transactionRepository.deleteTransaction("user-a", "tx-atomic").isSuccess)
+        assertNull(transactionDao.getByIdForUser("user-a", "tx-atomic"))
+        val tombstone = transactionDao.getByIdIncludingDeletedForUser("user-a", "tx-atomic")
+        assertTrue(tombstone?.isDeleted == true)
+
+        val decSummary = transactionRepository.observeFinancialSummary("user-a", YearMonth.of(2026, 12)).first()
+        assertEquals(0L, decSummary.totalBalanceMinor)
+        assertEquals(0L, decSummary.monthlyExpenseMinor)
     }
 }

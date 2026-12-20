@@ -6,10 +6,15 @@ import com.example.smartfin_app.core.constants.AppConstants
 import com.example.smartfin_app.core.utils.CurrencyUtils
 import com.example.smartfin_app.di.WelcomeMessageProvider
 import com.example.smartfin_app.domain.model.CategoryExpenseSummary
+import com.example.smartfin_app.domain.model.ConflictResolution
 import com.example.smartfin_app.domain.model.FinancialSummary
+import com.example.smartfin_app.domain.model.SyncOverviewState
 import com.example.smartfin_app.domain.model.TransactionWithCategory
 import com.example.smartfin_app.domain.usecase.auth.LogoutUseCase
 import com.example.smartfin_app.domain.usecase.auth.ObserveAuthStateUseCase
+import com.example.smartfin_app.domain.usecase.sync.ObserveSyncOverviewUseCase
+import com.example.smartfin_app.domain.usecase.sync.ResolveTransactionConflictUseCase
+import com.example.smartfin_app.domain.usecase.sync.TriggerManualSyncUseCase
 import com.example.smartfin_app.domain.usecase.transaction.ObserveCategoryExpensesUseCase
 import com.example.smartfin_app.domain.usecase.transaction.ObserveFinancialSummaryUseCase
 import com.example.smartfin_app.domain.usecase.transaction.ObserveRecentTransactionsUseCase
@@ -66,6 +71,8 @@ data class DashboardUiState(
     val recentTransactions: List<TransactionWithCategory> = emptyList(),
     val isFinancialLoading: Boolean = true,
     val financialError: String? = null,
+    val syncState: SyncOverviewState = SyncOverviewState(),
+    val showSyncDetailsSheet: Boolean = false,
     val sampleIncome: String = CurrencyUtils.formatLkr(125_000.00),
     val sampleExpense: String = CurrencyUtils.formatLkr(48_500.00),
     val demoTapCount: Int = 0,
@@ -77,6 +84,13 @@ sealed interface DashboardAction {
     data object ResetDemoCounter : DashboardAction
     data object ToggleBalanceVisibility : DashboardAction
     data class SelectMonth(val month: YearMonth) : DashboardAction
+    data object OpenSyncDetails : DashboardAction
+    data object DismissSyncDetails : DashboardAction
+    data object SyncNow : DashboardAction
+    data class ResolveConflict(
+        val transactionId: String,
+        val resolution: ConflictResolution
+    ) : DashboardAction
     data object RequestSignOut : DashboardAction
     data object DismissSignOutDialog : DashboardAction
     data object SignOut : DashboardAction
@@ -94,7 +108,10 @@ class DashboardViewModel @Inject constructor(
     private val logoutUseCase: LogoutUseCase,
     private val observeFinancialSummaryUseCase: ObserveFinancialSummaryUseCase,
     private val observeCategoryExpensesUseCase: ObserveCategoryExpensesUseCase,
-    private val observeRecentTransactionsUseCase: ObserveRecentTransactionsUseCase
+    private val observeRecentTransactionsUseCase: ObserveRecentTransactionsUseCase,
+    private val observeSyncOverviewUseCase: ObserveSyncOverviewUseCase,
+    private val triggerManualSyncUseCase: TriggerManualSyncUseCase,
+    private val resolveTransactionConflictUseCase: ResolveTransactionConflictUseCase
 ) : ViewModel() {
 
     private val initialUser = observeAuthStateUseCase.currentUser()
@@ -184,6 +201,14 @@ class DashboardViewModel @Inject constructor(
                 }
             }
         }
+
+        viewModelScope.launch {
+            observeSyncOverviewUseCase().collect { syncOverview ->
+                _uiState.update { state ->
+                    state.copy(syncState = syncOverview)
+                }
+            }
+        }
     }
 
     fun onAction(action: DashboardAction) {
@@ -212,6 +237,29 @@ class DashboardViewModel @Inject constructor(
                     state.copy(
                         selectedMonth = action.month,
                         selectedMonthLabel = formatMonthLabel(action.month)
+                    )
+                }
+            }
+
+            DashboardAction.OpenSyncDetails -> {
+                _uiState.update { state -> state.copy(showSyncDetailsSheet = true) }
+            }
+
+            DashboardAction.DismissSyncDetails -> {
+                _uiState.update { state -> state.copy(showSyncDetailsSheet = false) }
+            }
+
+            DashboardAction.SyncNow -> {
+                viewModelScope.launch {
+                    triggerManualSyncUseCase()
+                }
+            }
+
+            is DashboardAction.ResolveConflict -> {
+                viewModelScope.launch {
+                    resolveTransactionConflictUseCase(
+                        transactionId = action.transactionId,
+                        resolution = action.resolution
                     )
                 }
             }

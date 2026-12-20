@@ -2,7 +2,11 @@ package com.example.smartfin_app.presentation.screens.transactions.details
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.smartfin_app.domain.model.ConflictResolution
+import com.example.smartfin_app.domain.model.TransactionConflict
 import com.example.smartfin_app.domain.model.TransactionWithCategory
+import com.example.smartfin_app.domain.usecase.sync.ObserveSyncOverviewUseCase
+import com.example.smartfin_app.domain.usecase.sync.ResolveTransactionConflictUseCase
 import com.example.smartfin_app.domain.usecase.transaction.DeleteTransactionUseCase
 import com.example.smartfin_app.domain.usecase.transaction.GetTransactionByIdUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -26,6 +30,7 @@ import kotlinx.coroutines.launch
 data class TransactionDetailsUiState(
     val transactionId: String? = null,
     val item: TransactionWithCategory? = null,
+    val conflict: TransactionConflict? = null,
     val isLoading: Boolean = true,
     val showDeleteDialog: Boolean = false,
     val isDeleting: Boolean = false,
@@ -46,7 +51,9 @@ private data class DetailsActionState(
 @HiltViewModel
 class TransactionDetailsViewModel @Inject constructor(
     private val getTransactionByIdUseCase: GetTransactionByIdUseCase,
-    private val deleteTransactionUseCase: DeleteTransactionUseCase
+    private val deleteTransactionUseCase: DeleteTransactionUseCase,
+    private val observeSyncOverviewUseCase: ObserveSyncOverviewUseCase,
+    private val resolveTransactionConflictUseCase: ResolveTransactionConflictUseCase
 ) : ViewModel() {
 
     private val transactionIdFlow = MutableStateFlow<String?>(null)
@@ -70,12 +77,19 @@ class TransactionDetailsViewModel @Inject constructor(
             }
             emit(false to null)
         },
+        observeSyncOverviewUseCase(),
         actionState
-    ) { id, loadedPair, actions ->
+    ) { id, loadedPair, syncOverview, actions ->
         val (stillWaitingForId, item) = loadedPair
+        val matchingConflict = if (id != null) {
+            syncOverview.conflicts.find { it.transactionId == id }
+        } else {
+            null
+        }
         TransactionDetailsUiState(
             transactionId = id,
             item = item,
+            conflict = matchingConflict,
             isLoading = stillWaitingForId,
             showDeleteDialog = actions.showDeleteDialog,
             isDeleting = actions.isDeleting,
@@ -129,6 +143,18 @@ class TransactionDetailsViewModel @Inject constructor(
                             showDeleteDialog = false,
                             errorMessage = throwable.message ?: "Unable to delete transaction."
                         )
+                    }
+                }
+        }
+    }
+
+    fun resolveConflict(resolution: ConflictResolution) {
+        val targetId = transactionIdFlow.value ?: return
+        viewModelScope.launch {
+            resolveTransactionConflictUseCase(targetId, resolution)
+                .onFailure { throwable ->
+                    actionState.update {
+                        it.copy(errorMessage = throwable.message ?: "Unable to resolve conflict.")
                     }
                 }
         }

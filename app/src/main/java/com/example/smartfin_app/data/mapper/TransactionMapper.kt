@@ -15,7 +15,13 @@ object TransactionMapper {
         paymentMethod = entity.paymentMethod,
         transactionDate = entity.transactionDate,
         createdAt = entity.createdAt,
-        updatedAt = entity.updatedAt
+        updatedAt = entity.updatedAt,
+        syncStatus = entity.syncStatus,
+        remoteRevision = entity.remoteRevision,
+        localVersion = entity.localVersion,
+        isDeleted = entity.isDeleted,
+        deletedAt = entity.deletedAt,
+        lastSyncedAt = entity.lastSyncedAt
     )
 
     fun toEntity(domain: Transaction): TransactionEntity = TransactionEntity(
@@ -29,6 +35,12 @@ object TransactionMapper {
         paymentMethod = domain.paymentMethod,
         transactionDate = domain.transactionDate,
         createdAt = domain.createdAt,
-        updatedAt = domain.updatedAt
+        updatedAt = domain.updatedAt,
+        syncStatus = domain.syncStatus,
+        remoteRevision = domain.remoteRevision,
+        localVersion = domain.localVersion,
+        isDeleted = domain.isDeleted,
+        deletedAt = domain.deletedAt,
+        lastSyncedAt = domain.lastSyncedAt
     )
 }

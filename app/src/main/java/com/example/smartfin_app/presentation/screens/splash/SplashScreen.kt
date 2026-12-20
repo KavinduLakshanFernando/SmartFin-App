@@ -50,6 +50,7 @@ import com.example.smartfin_app.presentation.theme.SmartFinTheme
 fun SplashRoute(
     sessionState: AuthSessionState,
     onRetrySessionCheck: () -> Unit,
+    onContinueOffline: () -> Unit = {},
     onSignOut: () -> Unit,
     viewModel: SplashViewModel = hiltViewModel()
 ) {
@@ -59,6 +60,7 @@ fun SplashRoute(
         uiState = uiState,
         sessionState = sessionState,
         onRetrySessionCheck = onRetrySessionCheck,
+        onContinueOffline = onContinueOffline,
         onSignOut = onSignOut
     )
 }
@@ -68,6 +70,7 @@ fun SplashScreen(
     uiState: SplashUiState,
     sessionState: AuthSessionState,
     onRetrySessionCheck: () -> Unit,
+    onContinueOffline: () -> Unit = {},
     onSignOut: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -161,6 +164,14 @@ fun SplashScreen(
                         onActionClick = onRetrySessionCheck
                     )
                     if (sessionState.lastKnownUser != null) {
+                        if (sessionState.lastKnownUser.isEmailVerified) {
+                            Spacer(modifier = Modifier.height(SmartFinDimens.spacingXs))
+                            SmartFinOutlinedButton(
+                                text = "Continue Offline",
+                                onClick = onContinueOffline,
+                                fillMaxWidth = false
+                            )
+                        }
                         Spacer(modifier = Modifier.height(SmartFinDimens.spacingXs))
                         SmartFinOutlinedButton(
                             text = "Sign Out",

@@ -4,12 +4,10 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -105,60 +103,60 @@ fun TransactionAmountField(
                     }
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
-                    verticalAlignment = Alignment.Bottom
-                ) {
-                    Text(
-                        text = "LKR",
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.Medium
-                        ),
-                        color = extendedColors.secondaryText,
-                        modifier = Modifier.padding(bottom = 5.dp)
-                    )
-
-                    Box(
-                        modifier = Modifier.width(IntrinsicSize.Min),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (amountText.isEmpty()) {
-                            Text(
-                                text = "0.00",
-                                style = MaterialTheme.typography.displayLarge.copy(
-                                    fontSize = 36.sp,
-                                    letterSpacing = (-1.4).sp
-                                ).tabularNumbers(),
-                                color = accentColor.copy(alpha = 0.35f)
-                            )
+                BasicTextField(
+                    value = amountText,
+                    onValueChange = { raw ->
+                        val sanitized = sanitizeDecimalInput(raw)
+                        if (sanitized != null) {
+                            onAmountChange(sanitized)
                         }
-                        BasicTextField(
-                            value = amountText,
-                            onValueChange = { raw ->
-                                val sanitized = sanitizeDecimalInput(raw)
-                                if (sanitized != null) {
-                                    onAmountChange(sanitized)
+                    },
+                    enabled = enabled,
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    textStyle = MaterialTheme.typography.displayLarge.copy(
+                        fontSize = 36.sp,
+                        letterSpacing = (-1.4).sp,
+                        color = accentColor,
+                        textAlign = TextAlign.Start
+                    ).tabularNumbers(),
+                    cursorBrush = SolidColor(accentColor),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Decimal,
+                        imeAction = imeAction
+                    ),
+                    keyboardActions = keyboardActions,
+                    decorationBox = { innerTextField ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                            verticalAlignment = Alignment.Bottom
+                        ) {
+                            Text(
+                                text = "LKR",
+                                style = MaterialTheme.typography.titleMedium.copy(
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Medium
+                                ),
+                                color = extendedColors.secondaryText,
+                                modifier = Modifier.padding(bottom = 5.dp)
+                            )
+                            Box(contentAlignment = Alignment.CenterStart) {
+                                if (amountText.isEmpty()) {
+                                    Text(
+                                        text = "0.00",
+                                        style = MaterialTheme.typography.displayLarge.copy(
+                                            fontSize = 36.sp,
+                                            letterSpacing = (-1.4).sp
+                                        ).tabularNumbers(),
+                                        color = accentColor.copy(alpha = 0.35f)
+                                    )
                                 }
-                            },
-                            enabled = enabled,
-                            singleLine = true,
-                            textStyle = MaterialTheme.typography.displayLarge.copy(
-                                fontSize = 36.sp,
-                                letterSpacing = (-1.4).sp,
-                                color = accentColor,
-                                textAlign = TextAlign.Center
-                            ).tabularNumbers(),
-                            cursorBrush = SolidColor(accentColor),
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Decimal,
-                                imeAction = imeAction
-                            ),
-                            keyboardActions = keyboardActions
-                        )
+                                innerTextField()
+                            }
+                        }
                     }
-                }
+                )
 
                 Text(
                     text = hintText,

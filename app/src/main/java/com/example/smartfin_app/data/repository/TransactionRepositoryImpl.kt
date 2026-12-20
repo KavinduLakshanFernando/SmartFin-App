@@ -1,17 +1,26 @@
 package com.example.smartfin_app.data.repository
 
+import androidx.room.withTransaction
 import com.example.smartfin_app.data.local.dao.CategoryDao
+import com.example.smartfin_app.data.local.dao.OutboxDao
 import com.example.smartfin_app.data.local.dao.TransactionDao
+import com.example.smartfin_app.data.local.database.SmartFinDatabase
+import com.example.smartfin_app.data.local.entity.OutboxEntity
 import com.example.smartfin_app.data.mapper.CategoryMapper
+import com.example.smartfin_app.data.mapper.OutboxPayloadSerializer
 import com.example.smartfin_app.data.mapper.TransactionMapper
 import com.example.smartfin_app.domain.model.CategoryExpenseSummary
 import com.example.smartfin_app.domain.model.DefaultCategories
 import com.example.smartfin_app.domain.model.FinancialSummary
+import com.example.smartfin_app.domain.model.OutboxOperationType
+import com.example.smartfin_app.domain.model.SyncStatus
 import com.example.smartfin_app.domain.model.Transaction
 import com.example.smartfin_app.domain.model.TransactionFilter
 import com.example.smartfin_app.domain.model.TransactionType
+import com.example.smartfin_app.domain.repository.SyncScheduler
 import com.example.smartfin_app.domain.repository.TransactionRepository
 import java.time.YearMonth
+import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
@@ -22,8 +31,11 @@ import kotlinx.coroutines.flow.onStart
 
 @Singleton
 class TransactionRepositoryImpl @Inject constructor(
+    private val database: SmartFinDatabase,
     private val transactionDao: TransactionDao,
-    private val categoryDao: CategoryDao
+    private val categoryDao: CategoryDao,
+    private val outboxDao: OutboxDao,
+    private val syncScheduler: SyncScheduler
 ) : TransactionRepository {
 
     override fun observeTransactions(
@@ -122,8 +134,31 @@ class TransactionRepositoryImpl @Inject constructor(
 
     override suspend fun addTransaction(transaction: Transaction): Result<Unit> {
         return try {
-            categoryDao.insertAllIgnore(DefaultCategories.all.map(CategoryMapper::toEntity))
-            transactionDao.insert(TransactionMapper.toEntity(transaction))
+            database.withTransaction {
+                categoryDao.insertAllIgnore(DefaultCategories.all.map(CategoryMapper::toEntity))
+                val pendingEntity = TransactionMapper.toEntity(transaction).copy(
+                    syncStatus = SyncStatus.PENDING,
+                    remoteRevision = 0L,
+                    localVersion = 1L,
+                    isDeleted = false,
+                    deletedAt = null,
+                    lastSyncedAt = null
+                )
+                transactionDao.insert(pendingEntity)
+                outboxDao.upsert(
+                    OutboxEntity(
+                        operationId = UUID.randomUUID().toString(),
+                        userId = pendingEntity.userId,
+                        transactionId = pendingEntity.id,
+                        operationType = OutboxOperationType.UPSERT,
+                        localVersion = pendingEntity.localVersion,
+                        baseRemoteRevision = pendingEntity.remoteRevision,
+                        payload = OutboxPayloadSerializer.encodeEntity(pendingEntity),
+                        createdAt = pendingEntity.createdAt
+                    )
+                )
+            }
+            syncScheduler.scheduleUserSync(transaction.userId)
             Result.success(Unit)
         } catch (t: Throwable) {
             if (t is CancellationException) throw t
@@ -133,19 +168,60 @@ class TransactionRepositoryImpl @Inject constructor(
 
     override suspend fun updateTransaction(transaction: Transaction): Result<Unit> {
         return try {
-            val updatedRows = transactionDao.updateForUser(
-                id = transaction.id,
-                userId = transaction.userId,
-                type = transaction.type,
-                amountMinor = transaction.amountMinor,
-                categoryId = transaction.categoryId,
-                title = transaction.title,
-                description = transaction.description,
-                paymentMethod = transaction.paymentMethod,
-                transactionDate = transaction.transactionDate,
-                updatedAt = transaction.updatedAt
-            )
-            if (updatedRows > 0) {
+            val updated = database.withTransaction {
+                val existing = transactionDao.getByIdIncludingDeletedForUser(
+                    userId = transaction.userId,
+                    id = transaction.id
+                ) ?: return@withTransaction false
+                if (existing.isDeleted) return@withTransaction false
+
+                val nextLocalVersion = existing.localVersion + 1L
+                val updatedRows = transactionDao.updateForUser(
+                    id = transaction.id,
+                    userId = transaction.userId,
+                    type = transaction.type,
+                    amountMinor = transaction.amountMinor,
+                    categoryId = transaction.categoryId,
+                    title = transaction.title,
+                    description = transaction.description,
+                    paymentMethod = transaction.paymentMethod,
+                    transactionDate = transaction.transactionDate,
+                    updatedAt = transaction.updatedAt,
+                    localVersion = nextLocalVersion,
+                    syncStatus = SyncStatus.PENDING
+                )
+                if (updatedRows == 0) return@withTransaction false
+
+                // Collapse unstarted pending ops for this transaction while keeping any in-flight op intact.
+                outboxDao.deleteIdleForTransaction(transaction.userId, transaction.id)
+                val updatedEntity = existing.copy(
+                    type = transaction.type,
+                    amountMinor = transaction.amountMinor,
+                    categoryId = transaction.categoryId,
+                    title = transaction.title,
+                    description = transaction.description,
+                    paymentMethod = transaction.paymentMethod,
+                    transactionDate = transaction.transactionDate,
+                    updatedAt = transaction.updatedAt,
+                    localVersion = nextLocalVersion,
+                    syncStatus = SyncStatus.PENDING
+                )
+                outboxDao.upsert(
+                    OutboxEntity(
+                        operationId = UUID.randomUUID().toString(),
+                        userId = transaction.userId,
+                        transactionId = transaction.id,
+                        operationType = OutboxOperationType.UPSERT,
+                        localVersion = nextLocalVersion,
+                        baseRemoteRevision = existing.remoteRevision,
+                        payload = OutboxPayloadSerializer.encodeEntity(updatedEntity),
+                        createdAt = transaction.updatedAt
+                    )
+                )
+                true
+            }
+            if (updated) {
+                syncScheduler.scheduleUserSync(transaction.userId)
                 Result.success(Unit)
             } else {
                 Result.failure(IllegalStateException("Transaction not found for the current user."))
@@ -161,8 +237,48 @@ class TransactionRepositoryImpl @Inject constructor(
         transactionId: String
     ): Result<Unit> {
         return try {
-            val deletedRows = transactionDao.deleteForUser(userId = userId, id = transactionId)
-            if (deletedRows > 0) {
+            val deleted = database.withTransaction {
+                val existing = transactionDao.getByIdIncludingDeletedForUser(
+                    userId = userId,
+                    id = transactionId
+                ) ?: return@withTransaction false
+                if (existing.isDeleted) return@withTransaction false
+
+                val deletedAt = System.currentTimeMillis()
+                val nextLocalVersion = existing.localVersion + 1L
+                val affectedRows = transactionDao.softDeleteForUser(
+                    userId = userId,
+                    id = transactionId,
+                    deletedAt = deletedAt,
+                    localVersion = nextLocalVersion,
+                    syncStatus = SyncStatus.PENDING
+                )
+                if (affectedRows == 0) return@withTransaction false
+
+                outboxDao.deleteIdleForTransaction(userId, transactionId)
+                val tombstoned = existing.copy(
+                    isDeleted = true,
+                    deletedAt = deletedAt,
+                    updatedAt = deletedAt,
+                    localVersion = nextLocalVersion,
+                    syncStatus = SyncStatus.PENDING
+                )
+                outboxDao.upsert(
+                    OutboxEntity(
+                        operationId = UUID.randomUUID().toString(),
+                        userId = userId,
+                        transactionId = transactionId,
+                        operationType = OutboxOperationType.DELETE,
+                        localVersion = nextLocalVersion,
+                        baseRemoteRevision = existing.remoteRevision,
+                        payload = OutboxPayloadSerializer.encodeEntity(tombstoned),
+                        createdAt = deletedAt
+                    )
+                )
+                true
+            }
+            if (deleted) {
+                syncScheduler.scheduleUserSync(userId)
                 Result.success(Unit)
             } else {
                 Result.failure(IllegalStateException("Transaction not found for the current user."))
@@ -173,9 +289,9 @@ class TransactionRepositoryImpl @Inject constructor(
         }
     }
 
-    private fun escapeLikeQuery(raw: String): String {
-        if (raw.isEmpty()) return ""
-        return raw
+    private fun escapeLikeQuery(query: String): String {
+        if (query.isEmpty()) return ""
+        return query
             .replace("\\", "\\\\")
             .replace("%", "\\%")
             .replace("_", "\\_")

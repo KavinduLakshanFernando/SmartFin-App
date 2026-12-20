@@ -8,6 +8,7 @@ import com.example.smartfin_app.domain.repository.OnboardingRepository
 import com.example.smartfin_app.domain.usecase.auth.CheckEmailVerificationUseCase
 import com.example.smartfin_app.domain.usecase.auth.LogoutUseCase
 import com.example.smartfin_app.domain.usecase.auth.ObserveAuthStateUseCase
+import com.example.smartfin_app.domain.usecase.sync.ManageUserSyncSessionUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,7 +38,8 @@ class AuthSessionViewModel @Inject constructor(
     private val observeAuthStateUseCase: ObserveAuthStateUseCase,
     private val checkEmailVerificationUseCase: CheckEmailVerificationUseCase,
     private val logoutUseCase: LogoutUseCase,
-    private val onboardingRepository: OnboardingRepository
+    private val onboardingRepository: OnboardingRepository,
+    private val manageUserSyncSessionUseCase: ManageUserSyncSessionUseCase
 ) : ViewModel() {
 
     private val _sessionState = MutableStateFlow<AuthSessionState>(AuthSessionState.Loading)
@@ -52,6 +54,9 @@ class AuthSessionViewModel @Inject constructor(
 
     @Volatile
     private var initialRestoreCompleted = false
+
+    @Volatile
+    private var activeSyncedUserId: String? = null
 
     init {
         viewModelScope.launch {
@@ -78,11 +83,18 @@ class AuthSessionViewModel @Inject constructor(
         }
     }
 
+    fun continueOfflineWithRestoredSession() {
+        val recoverable = _sessionState.value as? AuthSessionState.RecoverableError ?: return
+        val lastKnown = recoverable.lastKnownUser ?: return
+        if (!lastKnown.isEmailVerified) return
+        updateSessionState(AuthSessionState.AuthenticatedVerified(lastKnown))
+    }
+
     fun signOut() {
         viewModelScope.launch {
             val result = logoutUseCase()
             result.onSuccess {
-                _sessionState.value = AuthSessionState.Unauthenticated
+                updateSessionState(AuthSessionState.Unauthenticated)
             }.onFailure { error ->
                 val lastKnown = when (val current = _sessionState.value) {
                     is AuthSessionState.AuthenticatedVerified -> current.user
@@ -91,11 +103,13 @@ class AuthSessionViewModel @Inject constructor(
                     else -> null
                 }
                 if (lastKnown == null) {
-                    _sessionState.value = AuthSessionState.Unauthenticated
+                    updateSessionState(AuthSessionState.Unauthenticated)
                 } else {
-                    _sessionState.value = AuthSessionState.RecoverableError(
-                        message = error.message ?: "Unable to sign out right now.",
-                        lastKnownUser = lastKnown
+                    updateSessionState(
+                        AuthSessionState.RecoverableError(
+                            message = error.message ?: "Unable to sign out right now.",
+                            lastKnownUser = lastKnown
+                        )
                     )
                 }
             }
@@ -105,30 +119,33 @@ class AuthSessionViewModel @Inject constructor(
     private suspend fun restoreSessionInternal() {
         val cachedUser = observeAuthStateUseCase.currentUser()
         if (cachedUser == null) {
-            _sessionState.value = AuthSessionState.Unauthenticated
+            updateSessionState(AuthSessionState.Unauthenticated)
             return
         }
 
         val reloadResult = checkEmailVerificationUseCase()
         reloadResult.onSuccess { refreshedUser ->
-            _sessionState.value = if (refreshedUser.isEmailVerified) {
+            val nextState = if (refreshedUser.isEmailVerified) {
                 AuthSessionState.AuthenticatedVerified(refreshedUser)
             } else {
                 AuthSessionState.AuthenticatedUnverified(refreshedUser)
             }
+            updateSessionState(nextState)
         }.onFailure { throwable ->
             val authFailure = throwable as? AuthFailureException
             when {
                 authFailure?.isRequiresReauth == true -> {
-                    _sessionState.value = AuthSessionState.Unauthenticated
+                    updateSessionState(AuthSessionState.Unauthenticated)
                 }
                 else -> {
                     // Preserve cached session context instead of treating temporary network
                     // failures as an involuntary logout.
-                    _sessionState.value = AuthSessionState.RecoverableError(
-                        message = throwable.message
-                            ?: "Unable to verify your session right now. Please try again.",
-                        lastKnownUser = cachedUser
+                    updateSessionState(
+                        AuthSessionState.RecoverableError(
+                            message = throwable.message
+                                ?: "Unable to verify your session right now. Please try again.",
+                            lastKnownUser = cachedUser
+                        )
                     )
                 }
             }
@@ -140,7 +157,7 @@ class AuthSessionViewModel @Inject constructor(
             .dropWhile { !initialRestoreCompleted }
             .collect { user ->
                 val current = _sessionState.value
-                _sessionState.value = when {
+                val nextState = when {
                     user == null -> AuthSessionState.Unauthenticated
                     current is AuthSessionState.RecoverableError &&
                         current.lastKnownUser?.uid == user.uid &&
@@ -148,6 +165,38 @@ class AuthSessionViewModel @Inject constructor(
                     user.isEmailVerified -> AuthSessionState.AuthenticatedVerified(user)
                     else -> AuthSessionState.AuthenticatedUnverified(user)
                 }
+                updateSessionState(nextState)
             }
+    }
+
+    private fun updateSessionState(nextState: AuthSessionState) {
+        _sessionState.value = nextState
+        val previousUid = activeSyncedUserId
+        when (nextState) {
+            is AuthSessionState.AuthenticatedVerified -> {
+                if (previousUid != null && previousUid != nextState.user.uid) {
+                    manageUserSyncSessionUseCase.onSessionCleared(previousUid)
+                }
+                activeSyncedUserId = nextState.user.uid
+                manageUserSyncSessionUseCase.onVerifiedSessionActive(nextState.user.uid)
+            }
+
+            is AuthSessionState.RecoverableError -> {
+                if (nextState.lastKnownUser?.isEmailVerified != true && previousUid != null) {
+                    manageUserSyncSessionUseCase.onSessionCleared(previousUid)
+                    activeSyncedUserId = null
+                }
+            }
+
+            AuthSessionState.Unauthenticated,
+            is AuthSessionState.AuthenticatedUnverified -> {
+                if (previousUid != null) {
+                    manageUserSyncSessionUseCase.onSessionCleared(previousUid)
+                    activeSyncedUserId = null
+                }
+            }
+
+            AuthSessionState.Loading -> Unit
+        }
     }
 }

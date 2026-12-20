@@ -17,7 +17,13 @@ data class Transaction(
     val paymentMethod: String?,
     val transactionDate: LocalDate,
     val createdAt: Long,
-    val updatedAt: Long
+    val updatedAt: Long,
+    val syncStatus: SyncStatus = SyncStatus.PENDING,
+    val remoteRevision: Long = 0L,
+    val localVersion: Long = 1L,
+    val isDeleted: Boolean = false,
+    val deletedAt: Long? = null,
+    val lastSyncedAt: Long? = null
 )
 
 data class TransactionWithCategory(

@@ -45,17 +45,20 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.smartfin_app.core.utils.CurrencyUtils
+import com.example.smartfin_app.domain.model.ConflictResolution
 import com.example.smartfin_app.domain.model.DefaultCategories
 import com.example.smartfin_app.domain.model.Transaction
 import com.example.smartfin_app.domain.model.TransactionType
 import com.example.smartfin_app.domain.model.TransactionWithCategory
 import com.example.smartfin_app.presentation.components.CategoryIconMapper
+import com.example.smartfin_app.presentation.components.ConflictResolutionCard
 import com.example.smartfin_app.presentation.components.SmartFinButton
 import com.example.smartfin_app.presentation.components.SmartFinCard
 import com.example.smartfin_app.presentation.components.SmartFinConfirmDialog
 import com.example.smartfin_app.presentation.components.SmartFinErrorState
 import com.example.smartfin_app.presentation.components.SmartFinLoadingIndicator
 import com.example.smartfin_app.presentation.components.SmartFinTopAppBar
+import com.example.smartfin_app.presentation.components.TransactionSyncStatusBadge
 import com.example.smartfin_app.presentation.theme.SmartFinDimens
 import com.example.smartfin_app.presentation.theme.SmartFinShapeTokens
 import com.example.smartfin_app.presentation.theme.SmartFinTheme
@@ -94,6 +97,7 @@ fun TransactionDetailsScreen(
         onDeleteClick = viewModel::requestDelete,
         onDismissDeleteDialog = viewModel::dismissDeleteDialog,
         onConfirmDelete = viewModel::confirmDelete,
+        onResolveConflict = viewModel::resolveConflict,
         modifier = modifier
     )
 }
@@ -106,6 +110,7 @@ fun TransactionDetailsContent(
     onDeleteClick: () -> Unit,
     onDismissDeleteDialog: () -> Unit,
     onConfirmDelete: () -> Unit,
+    onResolveConflict: (ConflictResolution) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val extendedColors = SmartFinTheme.extendedColors
@@ -297,6 +302,15 @@ fun TransactionDetailsContent(
                             text = formattedDate,
                             style = MaterialTheme.typography.bodySmall,
                             color = extendedColors.secondaryText
+                        )
+                        TransactionSyncStatusBadge(status = tx.syncStatus)
+                    }
+
+                    uiState.conflict?.let { activeConflict ->
+                        ConflictResolutionCard(
+                            conflict = activeConflict,
+                            onUseCloud = { onResolveConflict(ConflictResolution.USE_CLOUD) },
+                            onKeepLocal = { onResolveConflict(ConflictResolution.KEEP_LOCAL) }
                         )
                     }
 
